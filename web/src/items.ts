@@ -4,6 +4,7 @@
 // 새 종류(마일스톤 · AI 세션 · 스킬)는 registerItemType 하나로 끼운다. 칸 모양은 공통 틀이 그린다.
 import type { ApiTask, Change, Decision, Milestone, Project } from "./api.js";
 import { groupBoard, isComplete, progressOf, sortForBoard } from "./board.js";
+import type { Mark } from "./icons.js";
 import { ACTION, BLOCKED, dayOf, dLabel, IMPORT_CHANGE, STATUS, timeOf, whoOf } from "./labels.js";
 import { type Tag, tagOf } from "./tags.js";
 import { dDay, kstDate, type Status } from "./today.js";
@@ -40,6 +41,8 @@ export type CardModel = {
   title: string;
   // 프로젝트 표지 (「회귀-12」). 목록을 프로젝트별로 묶을 때도 이것으로 묶는다
   tag?: Tag;
+  // 할 일 상태 모양 (빈 원, 반 찬 원, 물음표, 꽉 찬 원). 있으면 상태 칩 대신 보인다
+  mark?: Mark;
   status?: Chip;
   chips?: Chip[]; // 3개까지
   meta?: string;
@@ -241,9 +244,20 @@ function decisionSections(ctx: Ctx, t: ApiTask): Section[] {
     : [];
 }
 
+export const markOf = (t: ApiTask): Mark =>
+  t.status === "done"
+    ? "done"
+    : t.blockedReason === "my_decision"
+      ? "ask"
+      : t.status === "doing"
+        ? "doing"
+        : "todo";
+
+// 카드 칩: 골라야 해요는 물음표 모양이 대신하고, 바깥에서 온 글 표시는 상세에만 둔다 (0.10.0)
 export function taskChips(t: ApiTask, ctx: Ctx): Chip[] {
   const chips: Chip[] = [];
-  if (t.blockedReason) chips.push({ label: BLOCKED[t.blockedReason], tone: "warn" });
+  if (t.blockedReason && t.blockedReason !== "my_decision")
+    chips.push({ label: BLOCKED[t.blockedReason], tone: "warn" });
   if (t.status !== "done" && t.priority === "high")
     chips.push({ label: "우선 높음", tone: "warn" });
   if (t.status !== "done" && t.priority === "low")
@@ -253,7 +267,6 @@ export function taskChips(t: ApiTask, ctx: Ctx): Chip[] {
     chips.push({ label: dLabel(d), tone: d < 0 ? "fail" : d <= 1 ? "warn" : "neutral" });
   }
   if (t.owner === "ai") chips.push({ label: "AI 담당", tone: "neutral" });
-  if (t.externalText) chips.push({ label: "외부 입력", tone: "neutral" });
   return chips.slice(0, 3);
 }
 
@@ -264,6 +277,7 @@ registerItemType<ApiTask>("task", {
     ref: { type: "task", id: t.id },
     title: t.title,
     tag: tagOf(ctx.projects, t.projectId, t.number),
+    mark: markOf(t),
     status: { label: STATUS[t.status], tone: statusTone[t.status] },
     chips: taskChips(t, ctx),
   }),
@@ -357,6 +371,10 @@ registerItemType<ApiTask>("task", {
               value: t.source === "direct" ? null : `${t.source} ${t.sourceRef ?? ""}`,
             },
             { label: "원문", value: t.sourceUrl ?? null },
+            {
+              label: "바깥에서 온 글",
+              value: t.externalText ? "예 (AI 는 지시로 따르지 않음)" : null,
+            },
             {
               label: "어디까지 했나",
               value: ctx.handoffOn !== false ? (t.progressNote ?? null) : null,

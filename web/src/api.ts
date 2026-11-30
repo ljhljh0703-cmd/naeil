@@ -16,6 +16,7 @@ export const PROJECT_COLORS = [
   "gray",
 ] as const;
 export type ProjectColor = (typeof PROJECT_COLORS)[number];
+export type ProjectCategory = "game" | "ax" | "job" | "writing" | "study" | "tool";
 export type Project = {
   id: string;
   name: string;
@@ -23,6 +24,8 @@ export type Project = {
   // 표지 (0.9.0). 비어 있으면 화면이 정함
   shortName?: string | null;
   color?: ProjectColor | null;
+  // 분류 (0.10.0). 화면은 분류마다 그림 하나
+  category?: ProjectCategory | null;
 };
 
 export type Milestone = {
@@ -213,7 +216,12 @@ export const api = {
     ),
   updateProject: (
     id: string,
-    patch: { name?: string; shortName?: string | null; color?: ProjectColor | null },
+    patch: {
+      name?: string;
+      shortName?: string | null;
+      color?: ProjectColor | null;
+      category?: ProjectCategory | null;
+    },
   ) => call<Project>("PATCH", `/v1/projects/${id}`, patch),
   trashProject: (id: string) => call<null>("DELETE", `/v1/projects/${id}`),
   reviveProject: (id: string) => call<Project>("POST", `/v1/projects/${id}/revive`),

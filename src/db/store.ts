@@ -28,6 +28,8 @@ export type Project = {
   // 표지 (013): 짧은 이름과 색. 비어 있으면 화면이 정한다
   short_name?: string | null;
   color?: string | null;
+  // 분류 (014): 게임, AX, 취업, 글, 학습, 도구
+  category?: ProjectCategory | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -46,10 +48,13 @@ export const PROJECT_COLORS = [
   "gray",
 ] as const;
 export type ProjectColor = (typeof PROJECT_COLORS)[number];
+export const PROJECT_CATEGORIES = ["game", "ax", "job", "writing", "study", "tool"] as const;
+export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 export type ProjectPatch = {
   name?: string;
   shortName?: string | null;
   color?: ProjectColor | null;
+  category?: ProjectCategory | null;
 };
 
 export type Milestone = {
@@ -121,7 +126,7 @@ export type Decision = {
 };
 // AI 가 외부 입력 할 일을 끝냈다고 보고할 때 작가에게 묻는 질문 (M2-1). 첫 선택지를 고르면 완료
 export const DONE_CHECK = {
-  question: "AI 가 끝냈다고 보고함. 실제로 문제없는지 확인했나요?",
+  question: "AI가 끝냈다고 해요. 확인했나요?",
   options: ["완료", "다시 하기"],
   basis: null,
 };
@@ -390,6 +395,11 @@ export class Store {
         sets.push("color = ?");
         args.push(patch.color);
         changed.color = patch.color;
+      }
+      if (patch.category !== undefined && patch.category !== (before.category ?? null)) {
+        sets.push("category = ?");
+        args.push(patch.category);
+        changed.category = patch.category;
       }
       if (!sets.length) return;
       this.bumpEntity("projects", id, expectedVersion, sets.join(", "), args);

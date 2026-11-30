@@ -41,20 +41,22 @@ export async function run({ page, ok, until, base, out }) {
   await p.locator(".board-head").getByRole("button", { name: "저장" }).click();
   await until(async () => (await p.locator("#board-title").textContent()) === "내일은내일");
 
-  // 표지 짧은 이름과 색 바꾸기 → 머리와 카드 번호에 반영
+  // 표지 짧은 이름과 분류 바꾸기 → 머리와 카드 번호, 오늘 화면 왼쪽 목록에 반영
   await p.locator(".board-head").getByRole("button", { name: "이름 바꾸기" }).click();
   await p.getByLabel("표지 짧은 이름").fill("하루");
-  await p.getByLabel("표지 색").selectOption({ label: "보라" });
+  await p.getByLabel("분류", { exact: true }).selectOption({ label: "도구" });
   await p.locator(".board-head").getByRole("button", { name: "저장" }).click();
   ok(
     await until(
-      async () => (await p.locator(".board-head .name-row .ptag").textContent()) === "하루",
+      async () =>
+        (await p.locator("#board-title").count()) === 1 &&
+        (await p.locator(".board-head .name-row .ptag").textContent()) === "하루",
     ),
     "표지 짧은 이름을 화면에서 바꿈",
   );
   ok(
-    (await p.locator(".board-head .name-row .ptag").getAttribute("class")).includes("ptag-purple"),
-    "표지 색을 화면에서 바꿈",
+    (await p.locator(".board-head .name-row .ptag").getAttribute("title")).startsWith("도구"),
+    "분류를 화면에서 바꿈 (표지 그림이 도구)",
   );
   ok(
     await until(async () =>
@@ -168,6 +170,19 @@ export async function run({ page, ok, until, base, out }) {
       (await p.getByRole("button", { name: "집중 보기" }).count()) === 1,
     "오늘 화면과 보기 방식 막대",
   );
+
+  // 왼쪽 프로젝트 목록: 분류 그림 밑에 프로젝트, 누르면 그 프로젝트 마일스톤 화면
+  const toolGroup = p.locator(".rail-group", { hasText: "도구" });
+  ok(
+    (await toolGroup.getByRole("button", { name: /내일은내일/ }).count()) === 1,
+    "왼쪽 목록에서 내일은내일이 도구 아래",
+  );
+  await toolGroup.getByRole("button", { name: /내일은내일/ }).click();
+  ok(
+    await until(async () => (await p.locator("#board-title").textContent()) === "내일은내일"),
+    "왼쪽 목록을 누르면 그 프로젝트 마일스톤 화면",
+  );
+  await p.getByRole("button", { name: "오늘", exact: true }).click();
 
   // 폰 폭, 어두운 화면
   const m = await page({ width: 390, height: 844, storage: { "naeil.page": '"milestones"' } });

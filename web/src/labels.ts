@@ -4,7 +4,7 @@ import type { BlockedReason, Status } from "./today.js";
 export const STATUS: Record<Status, string> = { todo: "할 일", doing: "진행 중", done: "완료" };
 
 export const BLOCKED: Record<BlockedReason, string> = {
-  my_decision: "내 결정 대기",
+  my_decision: "골라야 해요",
   ai_working: "AI 작업 중",
   external: "외부 응답 대기",
   tech: "기술 문제",

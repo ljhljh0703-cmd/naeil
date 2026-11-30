@@ -10,6 +10,7 @@ export const toProject = (p: Project) => ({
   name: p.name,
   shortName: p.short_name ?? null,
   color: p.color ?? null,
+  category: p.category ?? null,
   createdAt: p.created_at,
   updatedAt: p.updated_at,
   deletedAt: p.deleted_at,

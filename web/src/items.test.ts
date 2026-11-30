@@ -70,7 +70,7 @@ describe("주소로 열기", () => {
 });
 
 describe("할 일 카드·상세", () => {
-  it("카드 앞면은 상태 하나 + 칩 3개까지 + 프로젝트 표지와 번호", () => {
+  it("카드 앞면은 상태 모양 + 칩 + 프로젝트 표지와 번호 (골라야 해요는 물음표, 바깥 글은 상세에만)", () => {
     const c = cardOf(
       ctx({
         tasks: [
@@ -84,8 +84,8 @@ describe("할 일 카드·상세", () => {
       }),
       { type: "task", id: task().id },
     );
-    expect(c?.status?.label).toBe("할 일");
-    expect(c?.chips?.map((x) => x.label)).toEqual(["내 결정 대기", "오늘 마감", "외부 입력"]);
+    expect(c?.mark).toBe("ask");
+    expect(c?.chips?.map((x) => x.label)).toEqual(["오늘 마감"]);
     expect(c?.tag).toMatchObject({ label: "내일-7", short: "내일", name: "내일은내일" });
   });
 

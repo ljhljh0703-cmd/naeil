@@ -14,6 +14,7 @@ import {
 } from "./api.js";
 import { isDemo } from "./demo-hook.js";
 import { type ActFn, CardList, DetailPanel, type OpenFn, TagChip } from "./ItemViews.js";
+import { CATEGORIES, CategoryIcon, StatusMark } from "./icons.js";
 import { newKey } from "./ids.js";
 import {
   type Action,
@@ -625,114 +626,145 @@ export function App() {
             onError={setError}
           />
         ) : (
-          <>
-            {modeBar}
-            {current ? nowCard : emptyNow}
+          <div className={mode === "focus" ? "today-main" : "today-wrap"}>
+            {mode !== "focus" && (
+              <ProjectRail
+                projects={projects}
+                tasks={tasks}
+                onPick={(id) => {
+                  setBoardProject(id);
+                  setPage("milestones");
+                }}
+              />
+            )}
+            <div className="today-main">
+              {modeBar}
+              {current ? nowCard : emptyNow}
 
-            {mode === "focus" ? (
-              <section className="card focus-foot" aria-labelledby="done-title">
-                <p className="label" id="done-title">
-                  오늘 끝낸 일 <span className="count">{doneTodayCards.length}</span>
-                  {decideCards.length > 0 && (
-                    <button type="button" className="ghost small" onClick={() => setMode("board")}>
-                      내가 정할 것 {decideCards.length}개 보기
-                    </button>
-                  )}
-                </p>
-                <CardList
-                  cards={doneTodayCards}
-                  onOpen={openItem}
-                  openRef={open.ref}
-                  empty="아직 끝낸 일이 없습니다"
-                />
-              </section>
-            ) : (
-              <>
-                <label className="group-toggle">
-                  <input
-                    type="checkbox"
-                    checked={grouped}
-                    onChange={(e) => {
-                      setGrouped(e.target.checked);
-                      save("naeil.grouped", e.target.checked);
-                    }}
-                  />
-                  프로젝트별로 묶기
-                </label>
-                <div className="grid">
-                  <section className="card" aria-labelledby="last-title">
-                    <p className="label" id="last-title">
-                      마지막에 한 일
-                    </p>
-                    <CardList
-                      cards={recentCards}
-                      grouped={grouped}
-                      onOpen={openItem}
-                      openRef={open.ref}
-                      empty="아직 기록이 없습니다"
-                    />
-                  </section>
-                  <section className="card" aria-labelledby="decide-title">
-                    <p className="label" id="decide-title">
-                      내가 정할 것 <span className="count">{decideCards.length}</span>
-                    </p>
-                    <CardList
-                      cards={decideCards}
-                      grouped={grouped}
-                      onOpen={openItem}
-                      onAction={onAction}
-                      openRef={open.ref}
-                      empty="기다리는 결정이 없습니다"
-                    />
-                  </section>
-                  <section className="card" aria-labelledby="due-title">
-                    <p className="label" id="due-title">
-                      마감 가까운 것 <span className="count">{soonCards.length}</span>
-                    </p>
-                    <CardList
-                      cards={soonCards}
-                      grouped={grouped}
-                      onOpen={openItem}
-                      openRef={open.ref}
-                      empty="7일 안에 마감이 없습니다"
-                    />
-                  </section>
-                </div>
-
-                {(todayData?.laterCount ?? 0) > 0 && (
-                  <p className="later-note">
-                    다음 단계 할 일 {todayData?.laterCount}개는 마일스톤 화면에 있습니다
+              {mode === "focus" ? (
+                <section className="card focus-foot" aria-labelledby="done-title">
+                  <p className="label" id="done-title">
+                    오늘 끝낸 일 <span className="count">{doneTodayCards.length}</span>
+                    {decideCards.length > 0 && (
+                      <button
+                        type="button"
+                        className="ghost small"
+                        onClick={() => setMode("board")}
+                      >
+                        골라야 할 것 {decideCards.length}개 보기
+                      </button>
+                    )}
                   </p>
-                )}
-
-                <AddTask projects={projects} onDone={reload} onError={setError} />
-
-                <section className="card">
-                  <button
-                    type="button"
-                    className="ghost wide"
-                    onClick={() => setShowAll(!showAll)}
-                    aria-expanded={showAll}
-                  >
-                    할 일 전체 {tasks.filter((t) => t.status !== "done").length}개{" "}
-                    {showAll ? "접기" : "펼치기"}
-                  </button>
-                  {showAll && (
-                    <div className="all-list">
+                  <CardList
+                    cards={doneTodayCards}
+                    onOpen={openItem}
+                    openRef={open.ref}
+                    empty="아직 끝낸 일이 없습니다"
+                  />
+                </section>
+              ) : (
+                <>
+                  <label className="group-toggle">
+                    <input
+                      type="checkbox"
+                      checked={grouped}
+                      onChange={(e) => {
+                        setGrouped(e.target.checked);
+                        save("naeil.grouped", e.target.checked);
+                      }}
+                    />
+                    프로젝트별로 묶기
+                  </label>
+                  <div className="grid">
+                    <section className="card" aria-labelledby="decide-title">
+                      <p className="label" id="decide-title">
+                        내가 골라야 해요 <span className="count">{decideCards.length}</span>
+                      </p>
                       <CardList
-                        cards={allCards}
+                        cards={decideCards}
                         grouped={grouped}
                         onOpen={openItem}
                         onAction={onAction}
                         openRef={open.ref}
-                        empty="할 일이 없습니다"
+                        empty="기다리는 결정이 없습니다"
                       />
-                    </div>
+                    </section>
+                    <section className="card" aria-labelledby="last-title">
+                      <p className="label" id="last-title">
+                        방금 한 일
+                      </p>
+                      <CardList
+                        cards={recentCards}
+                        grouped={grouped}
+                        onOpen={openItem}
+                        openRef={open.ref}
+                        empty="아직 기록이 없습니다"
+                      />
+                    </section>
+                    <section className="card" aria-labelledby="due-title">
+                      <p className="label" id="due-title">
+                        마감 가까운 것 <span className="count">{soonCards.length}</span>
+                      </p>
+                      <CardList
+                        cards={soonCards}
+                        grouped={grouped}
+                        onOpen={openItem}
+                        openRef={open.ref}
+                        empty="7일 안에 마감이 없습니다"
+                      />
+                    </section>
+                  </div>
+
+                  {(todayData?.laterCount ?? 0) > 0 && (
+                    <p className="later-note">
+                      다음 단계 할 일 {todayData?.laterCount}개는 마일스톤 화면에 있습니다
+                    </p>
                   )}
-                </section>
-              </>
-            )}
-          </>
+
+                  <AddTask projects={projects} onDone={reload} onError={setError} />
+
+                  <section className="card">
+                    <button
+                      type="button"
+                      className="ghost wide"
+                      onClick={() => setShowAll(!showAll)}
+                      aria-expanded={showAll}
+                    >
+                      할 일 전체 {tasks.filter((t) => t.status !== "done").length}개{" "}
+                      {showAll ? "접기" : "펼치기"}
+                    </button>
+                    {showAll && (
+                      <div className="all-list">
+                        <CardList
+                          cards={allCards}
+                          grouped={grouped}
+                          onOpen={openItem}
+                          onAction={onAction}
+                          openRef={open.ref}
+                          empty="할 일이 없습니다"
+                        />
+                      </div>
+                    )}
+                  </section>
+                  <p className="legend" aria-hidden="true">
+                    <span>
+                      <StatusMark mark="todo" /> 할 일
+                    </span>
+                    <span>
+                      <StatusMark mark="doing" /> 하는 중
+                    </span>
+                    <span>
+                      <StatusMark mark="ask" /> 골라야 해요
+                    </span>
+                    <span>
+                      <StatusMark mark="done" /> 끝
+                    </span>
+                    <span className="muted">그림 = 분류</span>
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
         )}
 
         <footer className="foot">
@@ -764,6 +796,61 @@ export function App() {
       </main>
       {panel}
     </div>
+  );
+}
+
+// 왼쪽 프로젝트 목록: 분류(게임, AX, 취업, 글, 학습, 도구)마다 그림 하나, 그 아래 프로젝트와 남은 일 수.
+// 누르면 그 프로젝트 마일스톤 화면. 프로젝트가 없는 분류는 흐리게 이름만 (가 시안, 작가 선택 2026-11-30)
+function ProjectRail({
+  projects,
+  tasks,
+  onPick,
+}: {
+  projects: Project[];
+  tasks: ApiTask[];
+  onPick: (id: string) => void;
+}) {
+  const open = (id: string) =>
+    tasks.filter((t) => t.projectId === id && t.status !== "done" && !t.deletedAt).length;
+  const groups = [...CATEGORIES, { id: null, label: "분류 없음" }].map((c) => ({
+    ...c,
+    items: projects.filter((p) => (p.category ?? null) === c.id),
+  }));
+  return (
+    <nav className="rail" aria-label="프로젝트">
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <div key={g.id ?? "none"} className="rail-group">
+            <p className="rail-head">
+              <CategoryIcon category={g.id} size={16} />
+              {g.label}
+            </p>
+            <ul>
+              {g.items.map((p) => (
+                <li key={p.id}>
+                  <button type="button" className="rail-item" onClick={() => onPick(p.id)}>
+                    <span>{p.name}</span>
+                    <span className="count">{open(p.id)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      {groups.some((g) => g.id && g.items.length === 0) && (
+        <p className="rail-empty">
+          {groups
+            .filter((g) => g.id && g.items.length === 0)
+            .map((g) => (
+              <span key={g.id}>
+                <CategoryIcon category={g.id} size={14} />
+                {g.label}
+              </span>
+            ))}
+        </p>
+      )}
+    </nav>
   );
 }
 
