@@ -22,6 +22,7 @@ describe("윈도우 스크립트", () => {
       "uninstall",
       "phone",
       "ci-verify",
+      "update",
     ])
       expect(files).toContain(`${f}.ps1`);
   });
@@ -58,6 +59,20 @@ describe("윈도우 스크립트", () => {
     const svc = readFileSync(join(__dirname, "..", "scripts", "service.mjs"), "utf8");
     expect(svc).toContain('NAEIL_HOST: "127.0.0.1"');
     expect(readFileSync(join(DIR, "phone.ps1"), "utf8")).toContain("serve --bg $Port");
+  });
+
+  it("자동 업데이트: 관리자 권한을 쓰지 않고, 자동 검사 셋이 통과한 커밋만, 작업 스케줄러 대신 다시 켜기 요청", () => {
+    const up = code("update.ps1");
+    expect(up).not.toContain("Test-Admin");
+    expect(up).toContain("@('check', 'e2e', 'windows')");
+    expect(up).toContain("--ff-only");
+    expect(up).toContain("deploy.ps1') -Update");
+    const deploy = code("deploy.ps1");
+    expect(deploy).toMatch(/if \(\$Update\) \{[\s\S]*Request-Restart/);
+    expect(code("common.ps1")).toContain("restart.request");
+    expect(readFileSync(join(__dirname, "..", "scripts", "service.mjs"), "utf8")).toContain(
+      "restart.request",
+    );
   });
 
   it("정션(current)은 바로가기만 지움. 판 폴더 안까지 지우는 Remove-Item 을 쓰지 않음", () => {

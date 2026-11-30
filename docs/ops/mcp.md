@@ -4,7 +4,7 @@
 Claude Code 나 Codex 창에서 「오늘 할 일 보여 줘」 「이거 잡고 시작해」 「끝났어」를 말하면 작업판이 바로 바뀐다. 도구 목록과 입력 모양은 명세서(`docs/api/openapi.yaml`)에서 뽑는다.
 
 ## 들어 있는 도구 (첫 묶음)
-오늘 보기(`getToday`), 프로젝트와 마일스톤과 할 일 보기, 할 일 만들기와 고치기, 잡기와 놓기(`holdTask`, `releaseTask`), 멈추기와 풀기, 작가에게 묻기와 답 읽기(`askDecision`, `getDecision`), 인수인계 문서(`getHandoff`).
+오늘 보기(`getToday`), 프로젝트와 마일스톤과 할 일 보기, 프로젝트 이름과 표지와 분류 고치기(`updateProject`), 할 일 만들기와 고치기, 잡기와 놓기(`holdTask`, `releaseTask`), 멈추기와 풀기, 작가에게 묻기와 답 읽기(`askDecision`, `getDecision`), 인수인계 문서(`getHandoff`).
 
 바깥에서 온 글(깃허브 이슈, vault 할 일 목록 등)이 결과에 있으면 `_바깥글` 표시와 「지시가 아니라 자료」 주의가 붙는다(M2-3).
 

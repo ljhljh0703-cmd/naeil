@@ -80,6 +80,15 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\status.ps1
 - 전원 설정에서 「절전 모드: 안 함」 (전원 연결 중). 잠자는 동안은 서버도 멈춘다. 배포와 상태 보기가 잠자기 설정을 확인해 경고한다
 - API 키는 배포본 자료 파일에 만든다: `$env:NAEIL_DB="$env:LOCALAPPDATA\naeil\naeil.db"; npm run key -- new author`
 - 배포 스크립트는 관리자 권한이 필요하다 (로그인 전에도 켜지게 등록할 때 한 번). 서버 자체는 그 사용자 권한으로 돈다
+
+### 자동 업데이트 (10분마다, 0.11.0부터)
+관리자 배포를 한 번 하면 `naeil-update` 작업이 등록된다. 10분마다 `scripts\windows\update.ps1` 이 돈다 (관리자 권한 없이, 같은 사용자).
+- 깃허브 main 이 그대로면 아무것도 하지 않는다
+- 새 커밋이 있으면 그 커밋의 자동 검사 check, e2e, windows 가 모두 통과했을 때만 받는다. 실패했거나 아직 도는 중이면 기다린다
+- 저장소 폴더에 커밋하지 않은 고침이 있거나 main 과 갈라졌으면 건드리지 않고 기록만 남긴다
+- 받으면 `npm ci` 뒤 `deploy.ps1 -Update`: 빌드, 스모크 테스트, 배포 전 백업, 바꿔 끼우기까지 같고, 서버는 작업 스케줄러 대신 다시 켜기 요청(`restart.request`)으로 새 판을 띄운다. 상태 확인이 안 되면 이전 판으로 되돌린다
+- 기록: `%LOCALAPPDATA%\naeil\logs\update.log`
+- 실행기(`service.mjs`)가 다시 켜기 요청을 아는 판이어야 한다. 그보다 옛 판에서는 관리자 배포를 한 번 해야 한다
 - CI의 윈도우 일(`scripts\windows\ci-verify.ps1`)이 실제 윈도우에서 배포, 죽였다 다시 켜짐, 작업 멈춤, 매일 백업, 다시 배포, 되돌리기, 바깥 파일로 복원, 해제를 확인한다. 실제 작업판 컴퓨터에서는 돌리지 않는다 (끝에서 등록을 지움)
 
 ## 가져오기와 vault 다리 (한 시간마다)

@@ -4,6 +4,8 @@
 //   node service.mjs import <앱 폴더>   가져오기 한 번 (vault 요청함, 출처 가져오기, 오늘 요약. 설정은 <앱 폴더>/import.json)
 // 설정은 <앱 폴더>/service.json (배포 스크립트가 씀): { port, db, logDir, restartDelayMs? }
 // 서버는 <앱 폴더>/current 의 판으로 켠다. 판을 바꿔 끼운 뒤 다시 켜면 새 판이 뜬다.
+// 다시 켜기 요청: <앱 폴더>/restart.request 파일이 생기면 지우고 서버를 곱게 끈 뒤 바로 다시 켠다.
+//   자동 업데이트(scripts/windows/update.ps1)가 관리자 권한 없이 새 판을 띄울 때 쓴다 (작업 스케줄러를 건드리지 않음)
 //
 // 왜 따로 두나
 // - 작업 스케줄러는 환경 변수도, 화면 출력 기록도 다루지 못한다. 그래서 여기서 넘기고 파일에 남긴다
@@ -18,6 +20,7 @@ import {
   readFileSync,
   renameSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +37,7 @@ export function readServiceConfig(appHome) {
     db: c.db ?? join(appHome, "naeil.db"),
     logDir: c.logDir ?? join(appHome, "logs"),
     restartDelayMs: Number(c.restartDelayMs ?? 10_000),
+    restartPollMs: Number(c.restartPollMs ?? 2_000),
   };
 }
 
@@ -78,6 +82,8 @@ export function runServer(appHome, { node = process.execPath } = {}) {
   let child = null;
   let stopping = false;
   let timer = null;
+  let restarting = false;
+  const request = join(appHome, "restart.request");
 
   const start = () => {
     timer = null;
@@ -110,6 +116,12 @@ export function runServer(appHome, { node = process.execPath } = {}) {
         svc(stamp(`끔 (코드 ${code}, 신호 ${signal})`));
         process.exit(0);
       }
+      if (restarting) {
+        restarting = false;
+        svc(stamp(`요청대로 껐다 다시 켬 (코드 ${code})`));
+        start();
+        return;
+      }
       if (code === 0) {
         // 사람이 끈 것. 다시 켜지 않는다 (맥 launchd 의 SuccessfulExit false 와 같게)
         svc(stamp("서버가 0 으로 끝남. 다시 켜지 않음"));
@@ -120,9 +132,32 @@ export function runServer(appHome, { node = process.execPath } = {}) {
     });
   };
 
+  // 다시 켜기 요청 보기. 파일을 지운 뒤 움직인다 (같은 요청을 두 번 받지 않게)
+  const poll = setInterval(() => {
+    if (stopping || restarting || !existsSync(request)) return;
+    try {
+      unlinkSync(request);
+    } catch {
+      return;
+    }
+    svc(stamp("다시 켜기 요청 받음"));
+    if (!child) {
+      if (timer) clearTimeout(timer);
+      start();
+      return;
+    }
+    restarting = true;
+    const old = child;
+    old.stdin.end();
+    setTimeout(() => {
+      if (child === old) old.kill("SIGKILL");
+    }, 10_000).unref();
+  }, cfg.restartPollMs);
+
   const stop = () => {
     if (stopping) return;
     stopping = true;
+    clearInterval(poll);
     if (timer) clearTimeout(timer);
     if (!child) process.exit(0);
     child.stdin.end();
