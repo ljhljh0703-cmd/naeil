@@ -13,7 +13,7 @@ import {
   type Today,
 } from "./api.js";
 import { isDemo } from "./demo-hook.js";
-import { type ActFn, CardList, DetailPanel, type OpenFn } from "./ItemViews.js";
+import { type ActFn, CardList, DetailPanel, type OpenFn, TagChip } from "./ItemViews.js";
 import { newKey } from "./ids.js";
 import {
   type Action,
@@ -29,6 +29,7 @@ import {
 } from "./items.js";
 import { dLabel, todayFmt } from "./labels.js";
 import { Board } from "./MilestoneBoard.js";
+import { shortOf, tagOf } from "./tags.js";
 import { dDay, dueFromKstDate, kstDate } from "./today.js";
 import { Usage } from "./Usage.js";
 
@@ -126,6 +127,8 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  // 오늘 화면 목록을 프로젝트별로 묶기 (0.9.0). 기본 켬
+  const [grouped, setGrouped] = useState(() => load("naeil.grouped", true));
   const [mode, setModeState] = useState<Mode>(() => load<Mode>("naeil.mode", "board"));
   const [open, setOpen] = useState(readUrl);
   const [openList, setOpenList] = useState<ItemRef[]>([]);
@@ -358,7 +361,7 @@ export function App() {
     .slice(0, 6)
     .map((row) => {
       const c = cardOf(ctx, { type: "change", id: String(row.change.id) });
-      return c && row.group ? { ...c, title: importSummary(row.group) } : c;
+      return c && row.group ? { ...c, title: importSummary(row.group), tag: undefined } : c;
     })
     .filter((c): c is CardModel => !!c);
   const allCards = cards(tasks, (t) =>
@@ -470,6 +473,7 @@ export function App() {
     );
   }
 
+  const nowTag = current ? tagOf(projects, current.projectId, current.number) : undefined;
   const nowCard = current && (
     <section className={`card hero ${mode === "focus" ? "focus" : ""}`} aria-labelledby="now-title">
       <p className="label" id="now-title">
@@ -493,7 +497,8 @@ export function App() {
         </a>
       </h2>
       <p className="meta">
-        {projects.find((p) => p.id === current.projectId)?.name}
+        {nowTag && <TagChip tag={nowTag} />}
+        {nowTag?.name}
         {current.status === "doing" && <span className="chip tone-info">진행 중</span>}
         {current.dueAt && <span className="chip">{dLabel(dDay(current.dueAt, now))}</span>}
         {day.pinned === current.id && <span className="chip">오늘 할 일</span>}
@@ -643,6 +648,17 @@ export function App() {
               </section>
             ) : (
               <>
+                <label className="group-toggle">
+                  <input
+                    type="checkbox"
+                    checked={grouped}
+                    onChange={(e) => {
+                      setGrouped(e.target.checked);
+                      save("naeil.grouped", e.target.checked);
+                    }}
+                  />
+                  프로젝트별로 묶기
+                </label>
                 <div className="grid">
                   <section className="card" aria-labelledby="last-title">
                     <p className="label" id="last-title">
@@ -650,6 +666,7 @@ export function App() {
                     </p>
                     <CardList
                       cards={recentCards}
+                      grouped={grouped}
                       onOpen={openItem}
                       openRef={open.ref}
                       empty="아직 기록이 없습니다"
@@ -661,6 +678,7 @@ export function App() {
                     </p>
                     <CardList
                       cards={decideCards}
+                      grouped={grouped}
                       onOpen={openItem}
                       onAction={onAction}
                       openRef={open.ref}
@@ -673,6 +691,7 @@ export function App() {
                     </p>
                     <CardList
                       cards={soonCards}
+                      grouped={grouped}
                       onOpen={openItem}
                       openRef={open.ref}
                       empty="7일 안에 마감이 없습니다"
@@ -702,6 +721,7 @@ export function App() {
                     <div className="all-list">
                       <CardList
                         cards={allCards}
+                        grouped={grouped}
                         onOpen={openItem}
                         onAction={onAction}
                         openRef={open.ref}
@@ -757,11 +777,15 @@ function AddTask({
   onError: (m: string) => void;
 }) {
   const [title, setTitle] = useState("");
-  const [projectId, setProjectId] = useState("");
+  // 마지막으로 넣은 프로젝트를 기억한다 (목록 맨 앞으로 잘못 들어가지 않게, 0.9.0)
+  const [projectId, setProjectId] = useState(() => load("naeil.lastProject", ""));
   const [newProject, setNewProject] = useState("");
   const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
-  const chosen = projectId || projects[0]?.id || "";
+  const chosen =
+    projectId === "__new" || projects.some((p) => p.id === projectId)
+      ? projectId
+      : (projects[0]?.id ?? "");
   // 입력 하나에 열쇠 하나. 실패 뒤 「넣기」를 다시 누르면 같은 열쇠로 보낸다 (중복 프로젝트·할 일 막기)
   const keys = useRef<{ project?: string; task?: string; input?: string }>({});
 
@@ -790,6 +814,7 @@ function AddTask({
       setDue("");
       setNewProject("");
       setProjectId(pid);
+      save("naeil.lastProject", pid);
       await onDone();
     } catch (err) {
       onError((err as Error).message);
@@ -812,7 +837,7 @@ function AddTask({
         <select aria-label="프로젝트" value={chosen} onChange={(e) => setProjectId(e.target.value)}>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              [{shortOf(p)}] {p.name}
             </option>
           ))}
           <option value="__new">+ 새 프로젝트</option>

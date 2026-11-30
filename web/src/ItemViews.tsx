@@ -10,6 +10,7 @@ import {
   type Section,
 } from "./items.js";
 import { timeOf } from "./labels.js";
+import type { Tag } from "./tags.js";
 
 export type OpenFn = (ref: ItemRef, list: ItemRef[], opener: HTMLElement) => void;
 export type ActFn = (ref: ItemRef, action: Action, value?: string) => void;
@@ -42,6 +43,7 @@ export function ItemCard({
         onClick={click}
         aria-current={selected || undefined}
       >
+        {card.tag && <TagChip tag={card.tag} />}
         {card.title}
       </a>
       {(card.status || card.chips?.length || card.meta) && (
@@ -73,24 +75,46 @@ export function ItemCard({
   );
 }
 
+// 프로젝트 표지 (「회귀-12」). 색은 styles.css 의 .ptag-<색>
+export function TagChip({ tag }: { tag: Tag }) {
+  return (
+    <span className={`ptag ptag-${tag.color}`} title={tag.name}>
+      {tag.label}
+    </span>
+  );
+}
+
+// grouped 면 프로젝트별로 묶는다 (처음 나온 순서). 묶음 머리 = 표지 + 프로젝트 이름. 앞뒤 넘기기 순서는 묶은 순서
 export function CardList({
   cards,
   onOpen,
   onAction,
   openRef,
   empty,
+  grouped,
 }: {
   cards: CardModel[];
   onOpen: OpenFn;
   onAction?: ActFn;
   openRef: ItemRef | null;
   empty: string;
+  grouped?: boolean;
 }) {
   if (cards.length === 0) return <p className="muted">{empty}</p>;
-  const list = cards.map((c) => c.ref);
-  return (
+  const groups: { key: string; tag?: Tag; cards: CardModel[] }[] = [];
+  for (const c of cards) {
+    const key = grouped ? (c.tag?.projectId ?? "") : "all";
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      g = { key, tag: c.tag, cards: [] };
+      groups.push(g);
+    }
+    g.cards.push(c);
+  }
+  const list = groups.flatMap((g) => g.cards.map((c) => c.ref));
+  const ul = (items: CardModel[]) => (
     <ul className="cards">
-      {cards.map((c) => (
+      {items.map((c) => (
         <ItemCard
           key={refKey(c.ref)}
           card={c}
@@ -101,6 +125,27 @@ export function CardList({
         />
       ))}
     </ul>
+  );
+  if (!grouped) return ul(cards);
+  return (
+    <div className="card-groups">
+      {groups.map((g) => (
+        <div className="card-group" key={g.key}>
+          <p className="group-head">
+            {g.tag ? (
+              <>
+                <span className={`ptag ptag-${g.tag.color}`}>{g.tag.short}</span>
+                {g.tag.name}
+              </>
+            ) : (
+              "프로젝트 없음"
+            )}
+            <span className="count">{g.cards.length}</span>
+          </p>
+          {ul(g.cards)}
+        </div>
+      ))}
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@
 import type { ApiTask, Change, Decision, Milestone, Project } from "./api.js";
 import { groupBoard, isComplete, progressOf, sortForBoard } from "./board.js";
 import { ACTION, BLOCKED, dayOf, dLabel, IMPORT_CHANGE, STATUS, timeOf, whoOf } from "./labels.js";
+import { type Tag, tagOf } from "./tags.js";
 import { dDay, kstDate, type Status } from "./today.js";
 
 export type ItemType = "task" | "change" | "milestone";
@@ -37,6 +38,8 @@ export type Section =
 export type CardModel = {
   ref: ItemRef;
   title: string;
+  // 프로젝트 표지 (「회귀-12」). 목록을 프로젝트별로 묶을 때도 이것으로 묶는다
+  tag?: Tag;
   status?: Chip;
   chips?: Chip[]; // 3개까지
   meta?: string;
@@ -260,9 +263,9 @@ registerItemType<ApiTask>("task", {
   card: (t, ctx) => ({
     ref: { type: "task", id: t.id },
     title: t.title,
+    tag: tagOf(ctx.projects, t.projectId, t.number),
     status: { label: STATUS[t.status], tone: statusTone[t.status] },
     chips: taskChips(t, ctx),
-    meta: projectName(ctx, t.projectId) ?? undefined,
   }),
   detail: (t, ctx) => {
     const actions: Action[] = [];
@@ -309,10 +312,11 @@ registerItemType<ApiTask>("task", {
       });
     }
     actions.push({ id: "trash", label: "휴지통", tone: "danger" });
+    const tag = tagOf(ctx.projects, t.projectId, t.number);
     return {
       title: t.title,
       status: { label: STATUS[t.status], tone: statusTone[t.status] },
-      meta: projectName(ctx, t.projectId) ?? undefined,
+      meta: tag ? `${tag.label} ${tag.name}` : undefined,
       sections: [
         ...decisionSections(ctx, t),
         { id: "actions", kind: "actions", actions },
@@ -406,6 +410,19 @@ function changeTarget(c: Change, ctx: Ctx): string {
   );
 }
 
+// 기록이 어느 프로젝트 일인지: 할 일이면 그 일의 표지와 번호, 마일스톤과 프로젝트는 프로젝트 표지
+function changeTag(c: Change, ctx: Ctx): Tag | undefined {
+  if (c.entity === "task") {
+    const t = ctx.tasks.find((x) => x.id === c.entityId);
+    return t ? tagOf(ctx.projects, t.projectId, t.number) : undefined;
+  }
+  if (c.entity === "milestone") {
+    const m = milestoneOf(ctx, c.entityId);
+    return m ? tagOf(ctx.projects, m.projectId) : undefined;
+  }
+  return tagOf(ctx.projects, c.entityId);
+}
+
 // 변경 기록의 값 이름·값을 쉬운 말로
 const DETAIL_KEY: Record<string, string> = {
   from: "바꾸기 전",
@@ -423,6 +440,12 @@ const DETAIL_KEY: Record<string, string> = {
   owner: "몫",
   milestones: "같이 옮긴 마일스톤",
   tasks: "같이 옮긴 할 일",
+  short_name: "표지 이름",
+  color: "표지 색",
+  priority: "우선순위",
+  into: "남긴 프로젝트",
+  question: "질문",
+  why: "이유",
 };
 
 function detailValue(key: string, v: unknown, ctx: Ctx): string | null {
@@ -442,6 +465,7 @@ registerItemType<Change>("change", {
   card: (c, ctx) => ({
     ref: { type: "change", id: String(c.id) },
     title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
+    tag: changeTag(c, ctx),
     meta: `${timeOf(c.at)} · ${whoOf(c.actor, c.session)}`,
   }),
   detail: (c, ctx) => {
@@ -505,7 +529,7 @@ registerItemType<Milestone>("milestone", {
       title: m.name,
       status: milestoneStatus(m, ctx),
       chips,
-      meta: projectName(ctx, m.projectId) ?? undefined,
+      tag: tagOf(ctx.projects, m.projectId),
     };
   },
   detail: (m, ctx) => {

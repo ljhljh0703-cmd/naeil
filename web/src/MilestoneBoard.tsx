@@ -1,7 +1,7 @@
 // 프로젝트별 마일스톤 보드 (Linear 프로젝트 마일스톤 배치).
 // 프로젝트 고르기 → 전체 진행 → 마일스톤마다 진행 막대와 속한 할 일 → 맨 끝 「마일스톤 없음」.
 import { type FormEvent, type MouseEvent, useState } from "react";
-import { api, type Project } from "./api.js";
+import { api, PROJECT_COLORS, type Project, type ProjectColor } from "./api.js";
 import {
   groupBoard,
   type MilestoneGroup,
@@ -9,9 +9,10 @@ import {
   progressOf,
   sortForBoard,
 } from "./board.js";
-import { type ActFn, CardList, type OpenFn } from "./ItemViews.js";
+import { type ActFn, CardList, type OpenFn, TagChip } from "./ItemViews.js";
 import { type CardModel, type Ctx, cardOf, hrefFor, type ItemRef, refKey } from "./items.js";
 import { dLabel } from "./labels.js";
+import { COLOR_NAME, colorOf, shortOf } from "./tags.js";
 import { dDay, dueFromKstDate, kstDate, type Status } from "./today.js";
 
 // 할 일 하나 = 막대 한 칸. 끝, 하는 중, 멈춤, 남음 순으로 채워 몇 개 남았는지 눈으로 센다.
@@ -84,7 +85,7 @@ function quickFor(ctx: Ctx, id: string) {
   return { id: "done", label: "완료" };
 }
 
-// 프로젝트 이름: 누르면 그 자리에서 고친다. 가져오기는 출처로 프로젝트를 찾으므로 이름을 바꿔도 갈라지지 않는다
+// 프로젝트 이름과 표지: 누르면 그 자리에서 고친다. 가져오기는 출처로 프로젝트를 찾으므로 이름을 바꿔도 갈라지지 않는다
 function ProjectName({
   project,
   onDone,
@@ -96,23 +97,39 @@ function ProjectName({
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(project.name);
+  const [short, setShort] = useState(shortOf(project));
+  const [color, setColor] = useState<ProjectColor>(colorOf(project));
   const [busy, setBusy] = useState(false);
+  const tag = {
+    projectId: project.id,
+    short: shortOf(project),
+    label: shortOf(project),
+    color: colorOf(project),
+    name: project.name,
+  };
   if (!editing)
     return (
       <div className="name-row">
+        <TagChip tag={tag} />
         <h2 id="board-title">{project.name}</h2>
         <button type="button" className="ghost small" onClick={() => setEditing(true)}>
           이름 바꾸기
         </button>
       </div>
     );
+  const shortOk = /^\S{1,6}$/.test(short.trim());
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const v = name.trim();
-    if (!v || v === project.name) return setEditing(false);
+    const sh = short.trim();
+    const patch: { name?: string; shortName?: string; color?: ProjectColor } = {};
+    if (v && v !== project.name) patch.name = v;
+    if (sh && sh !== shortOf(project)) patch.shortName = sh;
+    if (color !== colorOf(project)) patch.color = color;
+    if (!Object.keys(patch).length) return setEditing(false);
     setBusy(true);
     try {
-      await api.renameProject(project.id, v);
+      await api.updateProject(project.id, patch);
       await onDone();
       setEditing(false);
     } catch (err) {
@@ -129,7 +146,28 @@ function ProjectName({
         maxLength={100}
         onChange={(e) => setName(e.target.value)}
       />
-      <button type="submit" className="small" disabled={busy}>
+      <input
+        aria-label="표지 짧은 이름"
+        className="short-input"
+        value={short}
+        maxLength={6}
+        onChange={(e) => setShort(e.target.value)}
+      />
+      <select
+        aria-label="표지 색"
+        value={color}
+        onChange={(e) => setColor(e.target.value as ProjectColor)}
+      >
+        {PROJECT_COLORS.map((c) => (
+          <option key={c} value={c}>
+            {COLOR_NAME[c]}
+          </option>
+        ))}
+      </select>
+      <span className={`ptag ptag-${color}`} aria-hidden="true">
+        {short.trim() || "?"}
+      </span>
+      <button type="submit" className="small" disabled={busy || !shortOk}>
         저장
       </button>
       <button
@@ -137,11 +175,14 @@ function ProjectName({
         className="ghost small"
         onClick={() => {
           setName(project.name);
+          setShort(shortOf(project));
+          setColor(colorOf(project));
           setEditing(false);
         }}
       >
         취소
       </button>
+      {!shortOk && <span className="hint">짧은 이름은 띄어쓰기 없이 6자까지</span>}
     </form>
   );
 }
@@ -205,6 +246,7 @@ export function Board({
                 aria-pressed={p.id === project.id}
                 onClick={() => onProject(p.id)}
               >
+                <span className={`tab-dot ptag-${colorOf(p)}`} aria-hidden="true" />
                 {p.name}
               </button>
             ))}

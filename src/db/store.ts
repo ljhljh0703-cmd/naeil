@@ -25,13 +25,32 @@ export type Project = {
   id: string;
   workspace_id: string;
   name: string;
+  // 표지 (013): 짧은 이름과 색. 비어 있으면 화면이 정한다
+  short_name?: string | null;
+  color?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
 };
 
-export type ProjectPatch = { name?: string };
+export const PROJECT_COLORS = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+  "gray",
+] as const;
+export type ProjectColor = (typeof PROJECT_COLORS)[number];
+export type ProjectPatch = {
+  name?: string;
+  shortName?: string | null;
+  color?: ProjectColor | null;
+};
 
 export type Milestone = {
   id: string;
@@ -80,6 +99,8 @@ export type Task = {
   progress_note?: string | null;
   // 우선순위 (012)
   priority?: Priority;
+  // 프로젝트 안 번호 (013)
+  seq?: number | null;
 };
 
 export type Decision = {
@@ -352,9 +373,27 @@ export class Store {
       if (expectedVersion !== undefined && before.version !== expectedVersion) {
         throw new VersionMismatch();
       }
-      if (patch.name === undefined) return;
-      this.bumpEntity("projects", id, expectedVersion, "name = ?", [patch.name]);
-      this.log(who, "project", id, "update", { name: patch.name });
+      const sets: string[] = [];
+      const args: unknown[] = [];
+      const changed: Record<string, unknown> = {};
+      if (patch.name !== undefined && patch.name !== before.name) {
+        sets.push("name = ?");
+        args.push(patch.name);
+        changed.name = patch.name;
+      }
+      if (patch.shortName !== undefined && patch.shortName !== (before.short_name ?? null)) {
+        sets.push("short_name = ?");
+        args.push(patch.shortName);
+        changed.short_name = patch.shortName;
+      }
+      if (patch.color !== undefined && patch.color !== (before.color ?? null)) {
+        sets.push("color = ?");
+        args.push(patch.color);
+        changed.color = patch.color;
+      }
+      if (!sets.length) return;
+      this.bumpEntity("projects", id, expectedVersion, sets.join(", "), args);
+      this.log(who, "project", id, "update", changed);
     })();
   }
 
@@ -588,8 +627,9 @@ export class Store {
     try {
       this.db
         .prepare(
-          `INSERT INTO tasks (id, workspace_id, project_id, milestone_id, title, due_at, source, source_ref, external_text, body, created_at, updated_at, owner, source_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO tasks (id, workspace_id, project_id, milestone_id, title, due_at, source, source_ref, external_text, body, created_at, updated_at, owner, source_url, seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                   (SELECT COALESCE(MAX(seq), 0) + 1 FROM tasks WHERE project_id = ?))`,
         )
         .run(
           id,
@@ -607,6 +647,7 @@ export class Store {
           t,
           input.owner ?? "author",
           input.sourceUrl ?? null,
+          input.projectId,
         );
     } catch (err) {
       if ((err as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -978,7 +1019,25 @@ export class Store {
           )
           .run(intoId, t, fromId, this.workspace).changes;
       const milestones = move("milestones");
+      // 옮긴 할 일은 남길 쪽 번호를 이어서 새로 받는다 (번호는 프로젝트 안에서만 하나)
+      this.db
+        .prepare(
+          "UPDATE tasks SET seq = NULL WHERE project_id = ? AND workspace_id = ? AND deleted_at IS NULL",
+        )
+        .run(fromId, this.workspace);
       const tasks = move("tasks");
+      const fresh = this.db
+        .prepare(
+          "SELECT id FROM tasks WHERE project_id = ? AND seq IS NULL ORDER BY created_at, rowid",
+        )
+        .all(intoId) as { id: string }[];
+      const base = (
+        this.db
+          .prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM tasks WHERE project_id = ?")
+          .get(intoId) as { n: number }
+      ).n;
+      const setSeq = this.db.prepare("UPDATE tasks SET seq = ? WHERE id = ?");
+      for (const [i, r] of fresh.entries()) setSeq.run(base + i + 1, r.id);
       this.db
         .prepare(
           "UPDATE project_sources SET project_id = ? WHERE project_id = ? AND workspace_id = ?",

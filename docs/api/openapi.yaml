@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: naeil API
-  version: 0.8.0
+  version: 0.9.0
   summary: 내 일은 naeil에서
   description: |
     내일은내일(naeil) 할 일 API 명세서 v1 (작가 결정 4곳 반영 2026-10-25, 코드는 1-2단계).
@@ -136,7 +136,7 @@ paths:
       tags: [projects]
       operationId: updateProject
       x-naeil-who: [human, ai]
-      summary: 프로젝트 이름 바꾸기
+      summary: 프로젝트 이름과 표지 바꾸기
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/IfMatch"
@@ -150,6 +150,16 @@ paths:
               minProperties: 1
               properties:
                 name: { type: string, minLength: 1, maxLength: 100 }
+                shortName:
+                  type: [string, "null"]
+                  minLength: 1
+                  maxLength: 6
+                  pattern: "^\\S+$"
+                  description: 표지 짧은 이름 (띄어쓰기 없이 6자까지). null 이면 화면이 이름에서 정함 (0.9.0)
+                color:
+                  oneOf:
+                    - $ref: "#/components/schemas/ProjectColor"
+                    - type: "null"
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1111,6 +1121,15 @@ components:
           properties:
             id: { type: string, format: uuid }
             name: { type: string }
+            shortName: { type: [string, "null"], description: 표지 짧은 이름. null 이면 화면이 이름에서 정함 }
+            color:
+              description: 표지 색. null 이면 화면이 정함
+              oneOf:
+                - $ref: "#/components/schemas/ProjectColor"
+                - type: "null"
+    ProjectColor:
+      type: string
+      enum: [red, orange, yellow, green, teal, blue, purple, pink, gray]
     Milestone:
       allOf:
         - $ref: "#/components/schemas/Timestamps"
@@ -1154,6 +1173,7 @@ components:
             sourceUrl: { type: [string, "null"], description: 가져온 일의 원문 주소 }
             progressNote: { type: [string, "null"], description: 어디까지 했나 한 줄 }
             priority: { $ref: "#/components/schemas/Priority" }
+            number: { type: [integer, "null"], description: 프로젝트 안 번호. 표지와 붙여 「회귀-12」처럼 부름 (0.9.0) }
     TaskCreate:
       type: object
       required: [projectId, title]

@@ -40,6 +40,28 @@ export async function run({ page, ok, until, base, out }) {
   await p.getByLabel("프로젝트 이름").fill("내일은내일");
   await p.locator(".board-head").getByRole("button", { name: "저장" }).click();
   await until(async () => (await p.locator("#board-title").textContent()) === "내일은내일");
+
+  // 표지 짧은 이름과 색 바꾸기 → 머리와 카드 번호에 반영
+  await p.locator(".board-head").getByRole("button", { name: "이름 바꾸기" }).click();
+  await p.getByLabel("표지 짧은 이름").fill("하루");
+  await p.getByLabel("표지 색").selectOption({ label: "보라" });
+  await p.locator(".board-head").getByRole("button", { name: "저장" }).click();
+  ok(
+    await until(
+      async () => (await p.locator(".board-head .name-row .ptag").textContent()) === "하루",
+    ),
+    "표지 짧은 이름을 화면에서 바꿈",
+  );
+  ok(
+    (await p.locator(".board-head .name-row .ptag").getAttribute("class")).includes("ptag-purple"),
+    "표지 색을 화면에서 바꿈",
+  );
+  ok(
+    await until(async () =>
+      /^하루-\d+$/.test(await p.locator(".ms .card-link .ptag").first().textContent()),
+    ),
+    "카드 번호도 새 표지로 「하루-N」",
+  );
   ok((await p.locator(".ms.next").count()) === 1, "「다음」은 하나만");
   await p.screenshot({ path: `${out}/board-1440.png`, fullPage: true });
 

@@ -11,6 +11,7 @@ import {
   refKey,
   taskChips,
 } from "./items.js";
+import { colorOf, shortOf } from "./tags.js";
 
 const now = new Date("2026-10-26T03:00:00Z");
 const task = (over: Partial<ApiTask> = {}): ApiTask => ({
@@ -69,7 +70,7 @@ describe("주소로 열기", () => {
 });
 
 describe("할 일 카드·상세", () => {
-  it("카드 앞면은 상태 하나 + 칩 3개까지 + 프로젝트", () => {
+  it("카드 앞면은 상태 하나 + 칩 3개까지 + 프로젝트 표지와 번호", () => {
     const c = cardOf(
       ctx({
         tasks: [
@@ -77,6 +78,7 @@ describe("할 일 카드·상세", () => {
             blockedReason: "my_decision",
             dueAt: "2026-10-26T14:59:59.000Z",
             externalText: true,
+            number: 7,
           }),
         ],
       }),
@@ -84,7 +86,23 @@ describe("할 일 카드·상세", () => {
     );
     expect(c?.status?.label).toBe("할 일");
     expect(c?.chips?.map((x) => x.label)).toEqual(["내 결정 대기", "오늘 마감", "외부 입력"]);
-    expect(c?.meta).toBe("내일은내일");
+    expect(c?.tag).toMatchObject({ label: "내일-7", short: "내일", name: "내일은내일" });
+  });
+
+  it("표지: 짧은 이름과 색을 정했으면 그대로, 안 정했으면 이름과 번호에서", () => {
+    expect(shortOf({ name: "내일은내일" })).toBe("내일");
+    expect(shortOf({ name: "Coursera 학습" })).toBe("Cour");
+    expect(shortOf({ name: "젤리 패닉" })).toBe("젤리");
+    expect(shortOf({ name: "회귀탑 리메이크", shortName: "회귀" })).toBe("회귀");
+    expect(colorOf({ id: "p1", color: "teal" })).toBe("teal");
+    expect(colorOf({ id: "p1" })).toBe(colorOf({ id: "p1" }));
+    expect(colorOf({ id: "p1" })).not.toBe("gray");
+    // 할 일 기록에도 그 일의 표지
+    const ch = cardOf(ctx({ tasks: [task({ number: 3 })], changes: [change()] }), {
+      type: "change",
+      id: String(change().id),
+    });
+    expect(ch?.tag?.label).toBe("내일-3");
   });
 
   it("빈 칸은 숨기고, 이 할 일의 바뀐 기록만 모은다", () => {
