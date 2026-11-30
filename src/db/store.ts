@@ -1014,6 +1014,18 @@ export class Store {
     return id;
   }
 
+  // 이 출처가 작가가 휴지통에 넣은 프로젝트에 묶여 있나. 그렇으면 가져오기가 그 출처를 건너뛴다
+  // (안 하는 프로젝트를 휴지통에 넣었는데 가져오기가 다시 만들지 않게. 되살리면 다시 가져온다)
+  sourceTrashed(sourceKey: string): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT p.deleted_at FROM project_sources s JOIN projects p ON p.id = s.project_id
+         WHERE s.workspace_id = ? AND s.source_key = ?`,
+      )
+      .get(this.workspace, sourceKey) as { deleted_at: string | null } | undefined;
+    return !!row?.deleted_at;
+  }
+
   // 프로젝트 합치기: from 의 마일스톤, 할 일, 출처를 into 로 옮기고 빈 from 은 휴지통에 넣는다 (되살릴 수 있음)
   mergeProjects(who: Who, fromId: string, intoId: string): { milestones: number; tasks: number } {
     if (fromId === intoId) throw new BadInput("같은 프로젝트끼리는 합칠 수 없음");

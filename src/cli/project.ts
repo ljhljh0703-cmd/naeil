@@ -4,6 +4,8 @@
 //   npm run project -- merge "<합칠 프로젝트>" "<남길 프로젝트>"   마일스톤, 할 일, 출처를 옮기고 빈 쪽은 휴지통으로
 //   npm run project -- tag "<이름>" "<짧은 이름>" [색]   표지 (색: red orange yellow green teal blue purple pink gray)
 //   npm run project -- category "<이름>" <분류>   분류 (game ax job writing study tool, 지우려면 none)
+//   npm run project -- add "<이름>" [분류] [짧은 이름]   새 프로젝트
+//   npm run project -- trash "<이름>"   휴지통으로 (안의 마일스톤과 할 일도 같이, 화면 휴지통에서 되살림. 가져오기도 그 출처를 건너뜀)
 import { loadConfig } from "../config.js";
 import { openDb } from "../db/connection.js";
 import {
@@ -61,6 +63,23 @@ try {
       category: b === "none" ? null : (b as ProjectCategory),
     });
     console.log(`「${a}」 분류: ${b}`);
+  } else if (cmd === "add" && a) {
+    if (store.findProjectByName(a)) {
+      console.log(`「${a}」 는 이미 있음`);
+    } else {
+      const cat = b && b !== "none" ? (b as ProjectCategory) : null;
+      if (cat && !PROJECT_CATEGORIES.includes(cat)) {
+        console.error(`분류는 ${PROJECT_CATEGORIES.join(", ")} 또는 none`);
+        process.exit(1);
+      }
+      const short = process.argv[5];
+      const id = store.createProject(who, a);
+      store.updateProject(who, id, { category: cat, ...(short ? { shortName: short } : {}) });
+      console.log(`새 프로젝트 「${a}」${cat ? ` (${cat})` : ""}${short ? ` [${short}]` : ""}`);
+    }
+  } else if (cmd === "trash" && a) {
+    store.trashProject(who, find(a).id);
+    console.log(`「${a}」 휴지통으로`);
   } else if (cmd === "merge" && a && b) {
     const r = store.mergeProjects(who, find(a).id, find(b).id);
     console.log(
@@ -68,7 +87,7 @@ try {
     );
   } else {
     console.error(
-      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>" | tag "<이름>" "<짧은 이름>" [색] | category "<이름>" <분류>',
+      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>" | tag "<이름>" "<짧은 이름>" [색] | category "<이름>" <분류> | add "<이름>" [분류] [짧은 이름] | trash "<이름>"',
     );
     process.exit(1);
   }

@@ -61,6 +61,19 @@ describe("가져오기는 프로젝트를 출처로 찾는다", () => {
     expect(s.listTasks().filter((t) => t.project_id === p)).toHaveLength(1);
   });
 
+  it("휴지통에 넣은 프로젝트의 출처는 가져오기가 건너뜀, 되살리면 다시 가져옴", async () => {
+    const config = { sources: [{ type: "github" as const, repo: "o/r" }] };
+    await runImport(s, config, deps);
+    const id = s.listProjects()[0]?.id as string;
+    s.trashProject(me, id);
+    const out = await runImport(s, config, deps);
+    expect(projects()).toEqual([]);
+    expect(out.sources[0]?.result).toMatchObject({ created: 0, skipped: 1 });
+    s.reviveProject(me, id);
+    await runImport(s, config, deps);
+    expect(projects()).toEqual(["o/r"]);
+  });
+
   it("이미 있던 프로젝트(출처 표 전)는 이름으로 찾아 출처를 붙인다", () => {
     const old = s.createProject(me, "o/r");
     expect(s.ensureProject(me, "o/r", "github:o/r")).toBe(old);
