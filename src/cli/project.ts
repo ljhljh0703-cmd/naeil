@@ -2,9 +2,10 @@
 //   npm run project -- list                         프로젝트 목록
 //   npm run project -- rename "<지금 이름>" "<새 이름>"
 //   npm run project -- merge "<합칠 프로젝트>" "<남길 프로젝트>"   마일스톤, 할 일, 출처를 옮기고 빈 쪽은 휴지통으로
+//   npm run project -- tag "<이름>" "<짧은 이름>" [색]   표지 (색: red orange yellow green teal blue purple pink gray)
 import { loadConfig } from "../config.js";
 import { openDb } from "../db/connection.js";
-import { Store } from "../db/store.js";
+import { PROJECT_COLORS, type ProjectColor, Store } from "../db/store.js";
 import { loadEnv } from "../paths.js";
 
 const [cmd, a, b] = process.argv.slice(2);
@@ -25,10 +26,25 @@ function find(name: string | undefined) {
 
 try {
   if (cmd === "list") {
-    for (const p of store.listProjects()) console.log(p.name);
+    for (const p of store.listProjects())
+      console.log(
+        `${p.name}${p.short_name ? `  [${p.short_name}${p.color ? ` ${p.color}` : ""}]` : ""}`,
+      );
   } else if (cmd === "rename" && a && b) {
     store.updateProject(who, find(a).id, { name: b });
     console.log(`「${a}」 → 「${b}」`);
+  } else if (cmd === "tag" && a && b) {
+    const color = process.argv[5] as ProjectColor | undefined;
+    if (color && !PROJECT_COLORS.includes(color)) {
+      console.error(`색은 ${PROJECT_COLORS.join(", ")} 중 하나`);
+      process.exit(1);
+    }
+    if (/\s/.test(b) || b.length > 6) {
+      console.error("짧은 이름은 띄어쓰기 없이 6자까지");
+      process.exit(1);
+    }
+    store.updateProject(who, find(a).id, { shortName: b, ...(color ? { color } : {}) });
+    console.log(`「${a}」 표지: ${b}${color ? ` (${color})` : ""}`);
   } else if (cmd === "merge" && a && b) {
     const r = store.mergeProjects(who, find(a).id, find(b).id);
     console.log(
@@ -36,7 +52,7 @@ try {
     );
   } else {
     console.error(
-      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>"',
+      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>" | tag "<이름>" "<짧은 이름>" [색]',
     );
     process.exit(1);
   }

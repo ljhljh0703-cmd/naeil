@@ -4,7 +4,26 @@ import { demoCall, isDemo } from "./demo-hook.js";
 import { newKey } from "./ids.js";
 import type { BlockedReason, Status, Task } from "./today.js";
 
-export type Project = { id: string; name: string; deletedAt?: string | null };
+export const PROJECT_COLORS = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+  "gray",
+] as const;
+export type ProjectColor = (typeof PROJECT_COLORS)[number];
+export type Project = {
+  id: string;
+  name: string;
+  deletedAt?: string | null;
+  // 표지 (0.9.0). 비어 있으면 화면이 정함
+  shortName?: string | null;
+  color?: ProjectColor | null;
+};
 
 export type Milestone = {
   id: string;
@@ -30,6 +49,8 @@ export type ApiTask = Task & {
   sourceUrl?: string | null;
   progressNote?: string | null;
   priority?: "high" | "normal" | "low";
+  // 프로젝트 안 번호 (0.9.0)
+  number?: number | null;
 };
 
 export type Decision = {
@@ -190,8 +211,10 @@ export const api = {
     call<{ items: Project[] }>("GET", "/v1/projects?includeTrashed=true").then((r) =>
       r.items.filter((p) => p.deletedAt),
     ),
-  renameProject: (id: string, name: string) =>
-    call<Project>("PATCH", `/v1/projects/${id}`, { name }),
+  updateProject: (
+    id: string,
+    patch: { name?: string; shortName?: string | null; color?: ProjectColor | null },
+  ) => call<Project>("PATCH", `/v1/projects/${id}`, patch),
   trashProject: (id: string) => call<null>("DELETE", `/v1/projects/${id}`),
   reviveProject: (id: string) => call<Project>("POST", `/v1/projects/${id}/revive`),
   async allTasks(): Promise<ApiTask[]> {

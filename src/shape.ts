@@ -8,6 +8,8 @@ export const etag = (t: { version: number }) => `"v${t.version}"`;
 export const toProject = (p: Project) => ({
   id: p.id,
   name: p.name,
+  shortName: p.short_name ?? null,
+  color: p.color ?? null,
   createdAt: p.created_at,
   updatedAt: p.updated_at,
   deletedAt: p.deleted_at,
@@ -43,6 +45,7 @@ export const toTask = (t: Task) => ({
   sourceUrl: t.source_url ?? null,
   progressNote: t.progress_note ?? null,
   priority: t.priority ?? "normal",
+  number: t.seq ?? null,
   createdAt: t.created_at,
   updatedAt: t.updated_at,
   deletedAt: t.deleted_at,

@@ -54,6 +54,17 @@ export async function run({ page, ok, api, until, base, out }) {
   ok(tasks.filter((t) => t.title === "첫 작업").length === 1, "다시 눌러도 작업은 1개 (중복 없음)");
   const taskId = tasks[0].id;
 
+  // 프로젝트 표지와 번호, 묶어 보기 (0.9.0)
+  ok(tasks[0].number === 1, "첫 할 일 번호 1");
+  ok(
+    await until(async () => (await p.locator(".hero .ptag").textContent()) === "S1-1"),
+    "지금 할 것에 표지와 번호 「S1-1」",
+  );
+  ok(
+    await until(async () => (await p.locator(".group-head").count()) > 0),
+    "목록이 프로젝트별로 묶임 (기본 켬)",
+  );
+
   // 3. 이름 바꾸기
   await p.getByRole("link", { name: "첫 작업" }).first().click();
   await p.locator(".detail #detail-title").waitFor();

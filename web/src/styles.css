@@ -1061,3 +1061,134 @@ div.error {
   font-size: var(--t-small);
   color: var(--ink-2);
 }
+
+/* 프로젝트 표지 (0.9.0): 색 바탕에 같은 색 진한 글씨. 「회귀-12」 */
+.ptag {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0.05em 0.45em;
+  border-radius: 6px;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: 0.05em;
+  background: var(--tag-bg);
+  color: var(--tag-ink);
+}
+
+.ptag-red {
+  --tag-bg: #fde2e1;
+  --tag-ink: #a3261d;
+}
+.ptag-orange {
+  --tag-bg: #fde8d4;
+  --tag-ink: #9a4a0b;
+}
+.ptag-yellow {
+  --tag-bg: #fbf0c4;
+  --tag-ink: #7a5a00;
+}
+.ptag-green {
+  --tag-bg: #dcf2df;
+  --tag-ink: #1f6b2c;
+}
+.ptag-teal {
+  --tag-bg: #d5f0ee;
+  --tag-ink: #136b66;
+}
+.ptag-blue {
+  --tag-bg: #dce9fb;
+  --tag-ink: #1d4f99;
+}
+.ptag-purple {
+  --tag-bg: #e9e1fb;
+  --tag-ink: #5b34a8;
+}
+.ptag-pink {
+  --tag-bg: #fbe0ee;
+  --tag-ink: #9a2463;
+}
+.ptag-gray {
+  --tag-bg: #e9e9ec;
+  --tag-ink: #4a4a52;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ptag-red {
+    --tag-bg: #4a1f1c;
+    --tag-ink: #ffb4ad;
+  }
+  .ptag-orange {
+    --tag-bg: #4a2c12;
+    --tag-ink: #ffc58f;
+  }
+  .ptag-yellow {
+    --tag-bg: #443a10;
+    --tag-ink: #f3d77a;
+  }
+  .ptag-green {
+    --tag-bg: #1d3a22;
+    --tag-ink: #9fdcaa;
+  }
+  .ptag-teal {
+    --tag-bg: #143a38;
+    --tag-ink: #8fdad3;
+  }
+  .ptag-blue {
+    --tag-bg: #1a2e4d;
+    --tag-ink: #a9c8f5;
+  }
+  .ptag-purple {
+    --tag-bg: #2f2350;
+    --tag-ink: #c9b5f7;
+  }
+  .ptag-pink {
+    --tag-bg: #46203a;
+    --tag-ink: #f5a9cf;
+  }
+  .ptag-gray {
+    --tag-bg: #33333a;
+    --tag-ink: #c7c7cf;
+  }
+}
+
+/* 프로젝트 칸 앞 색 점 */
+.tab-dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--tag-ink);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  justify-content: flex-end;
+  font-size: var(--t-small);
+  color: var(--muted, inherit);
+}
+
+.card-group + .card-group {
+  margin-top: var(--s2);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0 0 var(--s1);
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+
+.group-head .ptag {
+  margin-right: 0;
+}
+
+.short-input {
+  width: 6em;
+}

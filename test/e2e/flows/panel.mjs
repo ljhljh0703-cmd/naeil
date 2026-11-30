@@ -4,13 +4,21 @@ import { fixture as data } from "../fixture.mjs";
 export const fixture = data;
 
 export async function run({ page, ok, until, base, out }) {
-  const { ctx, p } = await page({ storage: { "naeil.mode": '"board"' } });
+  // 묶어 보기를 끄고 본다 (묶어 보기 확인은 basics). 카드 글에서 프로젝트 표지는 빼고 비교
+  const { ctx, p } = await page({ storage: { "naeil.mode": '"board"', "naeil.grouped": "false" } });
+  const cardText = (loc) =>
+    loc.evaluate((a) =>
+      [...a.childNodes]
+        .filter((n) => !n.classList?.contains("ptag"))
+        .map((n) => n.textContent)
+        .join(""),
+    );
   await p.goto(base);
   await p.waitForSelector(".hero");
 
   // 마지막에 한 일 첫 카드 열기
   const first = p.locator("#last-title + ul .card-link").first();
-  const firstText = await first.textContent();
+  const firstText = await cardText(first);
   await first.click();
   await p.waitForSelector(".detail #detail-title");
   ok(
@@ -99,7 +107,11 @@ export async function run({ page, ok, until, base, out }) {
   await p.locator(".seg button", { hasText: "전체 보기" }).click();
 
   // 폰: 상세가 전체 화면, 뒤로 가기로 닫힘
-  const m = await page({ width: 390, height: 844, storage: { "naeil.mode": '"board"' } });
+  const m = await page({
+    width: 390,
+    height: 844,
+    storage: { "naeil.mode": '"board"', "naeil.grouped": "false" },
+  });
   await m.p.goto(base);
   await m.p.waitForSelector(".hero");
   await m.p.locator("#last-title + ul .card-link").first().click();

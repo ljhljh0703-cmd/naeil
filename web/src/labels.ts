@@ -21,6 +21,11 @@ export const ACTION: Record<string, string> = {
   import: "가져옴",
   ask: "결정 요청",
   decide: "결정",
+  "done-claimed": "AI가 끝냈다고 보고",
+  "decide-closed": "질문 닫힘",
+  hold: "잡음",
+  release: "놓음",
+  merge: "합침",
 };
 
 // 가져오기 기록 한 줄의 「무엇이 바뀌었나」 (M1-3)
