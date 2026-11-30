@@ -1,6 +1,6 @@
 // 프로젝트 표지: 짧은 이름 + 색 (0.9.0, 작가 요청 2026-11-30 「같은 프로젝트에서 나온 작업끼린 한 눈에」).
 // 일에는 「회귀-12」처럼 표지와 번호를 붙인다 (Jira 의 NAEIL-42). 짧은 이름과 색은 작가가 고치고, 비어 있으면 여기서 정한다
-import { PROJECT_COLORS, type Project, type ProjectColor } from "./api.js";
+import { PROJECT_COLORS, type Project, type ProjectCategory, type ProjectColor } from "./api.js";
 
 // short = 짧은 이름, label = 화면에 쓰는 글 (번호가 있으면 「회귀-12」)
 export type Tag = {
@@ -9,6 +9,7 @@ export type Tag = {
   label: string;
   color: ProjectColor;
   name: string;
+  category: ProjectCategory | null;
 };
 
 export const COLOR_NAME: Record<ProjectColor, string> = {
@@ -53,5 +54,6 @@ export function tagOf(
     label: number ? `${short}-${number}` : short,
     color: colorOf(p),
     name: p.name,
+    category: p.category ?? null,
   };
 }

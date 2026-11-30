@@ -46,8 +46,9 @@ describe("일 번호", () => {
   it("마이그레이션 013 은 만든 순서대로 번호를 채움", () => {
     const p = s.createProject(me, "p");
     const ids = ["x", "y", "z"].map((t) => s.createTask(me, { projectId: p, title: t }));
+    expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
-    expect(migrateUp(db)).toEqual(["013_project_tags"]);
+    expect(migrateUp(db)).toEqual(["013_project_tags", "014_project_category"]);
     expect(ids.map(seq)).toEqual([1, 2, 3]);
   });
 });
@@ -70,8 +71,11 @@ describe("표지 API", () => {
     expect((await patch({ shortName: "회 귀" })).statusCode).toBe(400);
     expect((await patch({ shortName: "일곱글자넘는이름" })).statusCode).toBe(400);
     expect((await patch({ color: "brown" })).statusCode).toBe(400);
-    const back = await patch({ shortName: null, color: null });
-    expect(back.json()).toMatchObject({ shortName: null, color: null });
+    const cat = await patch({ category: "game" });
+    expect(cat.json().category).toBe("game");
+    expect((await patch({ category: "cooking" })).statusCode).toBe(400);
+    const back = await patch({ shortName: null, color: null, category: null });
+    expect(back.json()).toMatchObject({ shortName: null, color: null, category: null });
     const task = await app.inject({ method: "GET", url: `/v1/tasks/${t}`, headers: h });
     expect(task.json().number).toBe(1);
   });

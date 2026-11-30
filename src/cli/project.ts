@@ -3,9 +3,16 @@
 //   npm run project -- rename "<지금 이름>" "<새 이름>"
 //   npm run project -- merge "<합칠 프로젝트>" "<남길 프로젝트>"   마일스톤, 할 일, 출처를 옮기고 빈 쪽은 휴지통으로
 //   npm run project -- tag "<이름>" "<짧은 이름>" [색]   표지 (색: red orange yellow green teal blue purple pink gray)
+//   npm run project -- category "<이름>" <분류>   분류 (game ax job writing study tool, 지우려면 none)
 import { loadConfig } from "../config.js";
 import { openDb } from "../db/connection.js";
-import { PROJECT_COLORS, type ProjectColor, Store } from "../db/store.js";
+import {
+  PROJECT_CATEGORIES,
+  PROJECT_COLORS,
+  type ProjectCategory,
+  type ProjectColor,
+  Store,
+} from "../db/store.js";
 import { loadEnv } from "../paths.js";
 
 const [cmd, a, b] = process.argv.slice(2);
@@ -45,6 +52,15 @@ try {
     }
     store.updateProject(who, find(a).id, { shortName: b, ...(color ? { color } : {}) });
     console.log(`「${a}」 표지: ${b}${color ? ` (${color})` : ""}`);
+  } else if (cmd === "category" && a && b) {
+    if (b !== "none" && !PROJECT_CATEGORIES.includes(b as ProjectCategory)) {
+      console.error(`분류는 ${PROJECT_CATEGORIES.join(", ")} 또는 none`);
+      process.exit(1);
+    }
+    store.updateProject(who, find(a).id, {
+      category: b === "none" ? null : (b as ProjectCategory),
+    });
+    console.log(`「${a}」 분류: ${b}`);
   } else if (cmd === "merge" && a && b) {
     const r = store.mergeProjects(who, find(a).id, find(b).id);
     console.log(
@@ -52,7 +68,7 @@ try {
     );
   } else {
     console.error(
-      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>" | tag "<이름>" "<짧은 이름>" [색]',
+      '쓰는 법: npm run project -- list | rename "<지금 이름>" "<새 이름>" | merge "<합칠 것>" "<남길 것>" | tag "<이름>" "<짧은 이름>" [색] | category "<이름>" <분류>',
     );
     process.exit(1);
   }

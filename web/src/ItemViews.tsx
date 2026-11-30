@@ -1,5 +1,6 @@
 // 카드와 상세 칸을 그리는 공통 부품. 종류별 화면은 만들지 않고 items.ts 의 모양만 받는다.
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { CategoryIcon, categoryLabel, StatusMark } from "./icons.js";
 import {
   type Action,
   type CardModel,
@@ -43,12 +44,13 @@ export function ItemCard({
         onClick={click}
         aria-current={selected || undefined}
       >
+        {card.mark && <StatusMark mark={card.mark} />}
         {card.tag && <TagChip tag={card.tag} />}
         {card.title}
       </a>
-      {(card.status || card.chips?.length || card.meta) && (
+      {((card.status && !card.mark) || card.chips?.length || card.meta) && (
         <span className="card-meta">
-          {card.status && (
+          {card.status && !card.mark && (
             <span className={`chip tone-${card.status.tone ?? "neutral"}`}>
               {card.status.label}
             </span>
@@ -76,9 +78,11 @@ export function ItemCard({
 }
 
 // 프로젝트 표지 (「회귀-12」). 색은 styles.css 의 .ptag-<색>
+// 분류 그림 + 「회귀-12」. 색은 쓰지 않는다 (작가 2026-11-30 「색이 아닌 아이콘으로」)
 export function TagChip({ tag }: { tag: Tag }) {
   return (
-    <span className={`ptag ptag-${tag.color}`} title={tag.name}>
+    <span className="ptag" title={`${categoryLabel(tag.category)}: ${tag.name}`}>
+      <CategoryIcon category={tag.category} size={14} />
       {tag.label}
     </span>
   );
@@ -134,7 +138,7 @@ export function CardList({
           <p className="group-head">
             {g.tag ? (
               <>
-                <span className={`ptag ptag-${g.tag.color}`}>{g.tag.short}</span>
+                <CategoryIcon category={g.tag.category} size={16} />
                 {g.tag.name}
               </>
             ) : (

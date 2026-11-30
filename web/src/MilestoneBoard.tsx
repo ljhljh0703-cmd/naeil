@@ -1,7 +1,7 @@
 // 프로젝트별 마일스톤 보드 (Linear 프로젝트 마일스톤 배치).
 // 프로젝트 고르기 → 전체 진행 → 마일스톤마다 진행 막대와 속한 할 일 → 맨 끝 「마일스톤 없음」.
 import { type FormEvent, type MouseEvent, useState } from "react";
-import { api, PROJECT_COLORS, type Project, type ProjectColor } from "./api.js";
+import { api, type Project, type ProjectCategory } from "./api.js";
 import {
   groupBoard,
   type MilestoneGroup,
@@ -10,9 +10,10 @@ import {
   sortForBoard,
 } from "./board.js";
 import { type ActFn, CardList, type OpenFn, TagChip } from "./ItemViews.js";
+import { CATEGORIES, CategoryIcon } from "./icons.js";
 import { type CardModel, type Ctx, cardOf, hrefFor, type ItemRef, refKey } from "./items.js";
 import { dLabel } from "./labels.js";
-import { COLOR_NAME, colorOf, shortOf } from "./tags.js";
+import { colorOf, shortOf } from "./tags.js";
 import { dDay, dueFromKstDate, kstDate, type Status } from "./today.js";
 
 // 할 일 하나 = 막대 한 칸. 끝, 하는 중, 멈춤, 남음 순으로 채워 몇 개 남았는지 눈으로 센다.
@@ -98,7 +99,7 @@ function ProjectName({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(project.name);
   const [short, setShort] = useState(shortOf(project));
-  const [color, setColor] = useState<ProjectColor>(colorOf(project));
+  const [category, setCategory] = useState<ProjectCategory | "">(project.category ?? "");
   const [busy, setBusy] = useState(false);
   const tag = {
     projectId: project.id,
@@ -106,6 +107,7 @@ function ProjectName({
     label: shortOf(project),
     color: colorOf(project),
     name: project.name,
+    category: project.category ?? null,
   };
   if (!editing)
     return (
@@ -122,10 +124,10 @@ function ProjectName({
     e.preventDefault();
     const v = name.trim();
     const sh = short.trim();
-    const patch: { name?: string; shortName?: string; color?: ProjectColor } = {};
+    const patch: { name?: string; shortName?: string; category?: ProjectCategory | null } = {};
     if (v && v !== project.name) patch.name = v;
     if (sh && sh !== shortOf(project)) patch.shortName = sh;
-    if (color !== colorOf(project)) patch.color = color;
+    if ((category || null) !== (project.category ?? null)) patch.category = category || null;
     if (!Object.keys(patch).length) return setEditing(false);
     setBusy(true);
     try {
@@ -154,17 +156,19 @@ function ProjectName({
         onChange={(e) => setShort(e.target.value)}
       />
       <select
-        aria-label="표지 색"
-        value={color}
-        onChange={(e) => setColor(e.target.value as ProjectColor)}
+        aria-label="분류"
+        value={category}
+        onChange={(e) => setCategory(e.target.value as ProjectCategory | "")}
       >
-        {PROJECT_COLORS.map((c) => (
-          <option key={c} value={c}>
-            {COLOR_NAME[c]}
+        <option value="">분류 없음</option>
+        {CATEGORIES.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
           </option>
         ))}
       </select>
-      <span className={`ptag ptag-${color}`} aria-hidden="true">
+      <span className="ptag" aria-hidden="true">
+        <CategoryIcon category={category || null} size={14} />
         {short.trim() || "?"}
       </span>
       <button type="submit" className="small" disabled={busy || !shortOk}>
@@ -176,7 +180,7 @@ function ProjectName({
         onClick={() => {
           setName(project.name);
           setShort(shortOf(project));
-          setColor(colorOf(project));
+          setCategory(project.category ?? "");
           setEditing(false);
         }}
       >
@@ -246,7 +250,7 @@ export function Board({
                 aria-pressed={p.id === project.id}
                 onClick={() => onProject(p.id)}
               >
-                <span className={`tab-dot ptag-${colorOf(p)}`} aria-hidden="true" />
+                <CategoryIcon category={p.category} size={15} />
                 {p.name}
               </button>
             ))}
