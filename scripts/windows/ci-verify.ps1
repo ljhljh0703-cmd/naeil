@@ -27,6 +27,10 @@ $t = Get-ScheduledTask -TaskName $TaskServer -ErrorAction SilentlyContinue
 Check '서버 작업 등록 (컴퓨터 켜질 때, 로그인 없이)' ($t -and $t.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskBootTrigger' -and $t.Principal.LogonType -eq 'S4U') "$($t.Triggers[0].CimClass.CimClassName) $($t.Principal.LogonType)"
 $b = Get-ScheduledTask -TaskName $TaskBackup -ErrorAction SilentlyContinue
 Check '매일 백업 작업 등록 (놓치면 켜질 때)' ($b -and $b.Settings.StartWhenAvailable) ''
+$up = Get-ScheduledTask -TaskName $TaskUpdate -ErrorAction SilentlyContinue
+Check '자동 업데이트 작업 등록 (10분마다, 로그인 없이)' ($up -and $up.Principal.LogonType -eq 'S4U') "$($up.Principal.LogonType)"
+# 검사 중에 진짜로 돌면 저장소를 건드릴 수 있어 끈다 (아래 5-2 에서 같은 길을 직접 돌림)
+if ($up) { Disable-ScheduledTask -TaskName $TaskUpdate | Out-Null }
 $imp = Get-ScheduledTask -TaskName $TaskImport -ErrorAction SilentlyContinue
 Check '가져오기 작업 등록 (한 시간마다)' ($imp -and $imp.Triggers[0].Repetition.Interval -eq 'PT1H') "$($imp.Triggers[0].Repetition.Interval)"
 $web = try { (Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/").StatusCode } catch { 0 }
@@ -98,6 +102,19 @@ Check '배포 전 백업이 하나 더 생김' ($bk2.Count -gt $bk.Count) "$($bk
 Check '되돌리기 성공' ($LASTEXITCODE -eq 0) "$LASTEXITCODE"
 Check '이전 판으로 돌아감' ((Get-CurrentTarget) -eq $before) "$(Get-CurrentTarget)"
 
+# 6-2. 자동 업데이트 길: 관리자 확인과 등록 없이 판만 바꾸고, 다시 켜기 요청으로 새 판을 띄움
+$pidU = ServerPid
+$beforeU = Get-CurrentTarget
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'deploy.ps1') -SkipBuild -Update
+Check '자동 업데이트 배포 성공' ($LASTEXITCODE -eq 0) "$LASTEXITCODE"
+Check '자동 업데이트로 판이 새것으로 바뀜' ((Get-CurrentTarget) -and (Get-CurrentTarget) -ne $beforeU) "$beforeU → $(Get-CurrentTarget)"
+$pidU2 = ServerPid
+Check '서버를 새로 켬 (작업 스케줄러를 건드리지 않고)' ($pidU2 -and $pidU2 -ne $pidU) "$pidU → $pidU2"
+Check '자동 업데이트 뒤 상태 확인 200' ($null -ne (Wait-Health 30)) ''
+Check '다시 켜기 요청 파일을 실행기가 지움' (-not (Test-Path (Join-Path $AppHome 'restart.request'))) ''
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'update.ps1') -DryRun
+Check '자동 업데이트 점검 스크립트가 끝까지 돎 (시험 실행)' ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 1) "$LASTEXITCODE"
+
 # 7. 복원 (맥에서 가져온 백업처럼 앱 폴더 밖 파일로)
 $outside = Join-Path $env:RUNNER_TEMP 'from-mac.db'
 Copy-Item $bk2[-1].FullName $outside
@@ -113,7 +130,7 @@ Check '상태 보기 스크립트' ($LASTEXITCODE -eq 0 -or $null -eq $LASTEXITC
 # 9. 지우기: 등록만 지우고 자료는 남김
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'uninstall.ps1')
 Check '지우기 성공' ($LASTEXITCODE -eq 0) "$LASTEXITCODE"
-Check '자동 실행 등록이 사라짐' (-not (Get-ScheduledTask -TaskName $TaskServer -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask -TaskName $TaskBackup -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask -TaskName $TaskImport -ErrorAction SilentlyContinue)) ''
+Check '자동 실행 등록이 사라짐' (-not (Get-ScheduledTask -TaskName $TaskServer -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask -TaskName $TaskBackup -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask -TaskName $TaskImport -ErrorAction SilentlyContinue) -and -not (Get-ScheduledTask -TaskName $TaskUpdate -ErrorAction SilentlyContinue)) ''
 Check '서버가 꺼짐' (-not (Test-Listening) -and -not (ServerPid)) ''
 Check '자료 파일과 백업은 남음' ((Test-Path $Db) -and (@(Get-ChildItem (Join-Path $AppHome 'backups') -Filter 'naeil-*.db').Count -ge 1)) ''
 

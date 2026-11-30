@@ -8,6 +8,7 @@ import { loadSpec, operation } from "./spec.js";
 export const FIRST_BUNDLE = [
   "getToday",
   "listProjects",
+  "updateProject",
   "listMilestones",
   "listTasks",
   "getTask",

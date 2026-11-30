@@ -20,14 +20,20 @@
 #
 # 바꿀 수 있는 값 (환경 변수): NAEIL_NODE(쓸 node 경로), NAEIL_PORT(기본 3700), NAEIL_APP_HOME(시험용 자리)
 # 맥 자료를 옮겨 올 때는 배포 뒤 scripts\windows\restore.ps1 (운영 안내서 「맥에서 윈도우로 옮기기」)
-param([switch]$SkipBuild)
+#
+# -Update: 자동 업데이트(update.ps1)가 부르는 길. 관리자 확인과 자동 실행 등록(7번)을 건너뛰고,
+#          서버를 끄고 켜는 대신 다시 켜기 요청(restart.request)으로 새 판을 띄운다. 처음 한 번은 관리자로 그냥 배포해야 함
+param([switch]$SkipBuild, [switch]$Update)
 . "$PSScriptRoot\common.ps1"
 
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $Repo
 
 Say '0) 관리자 권한 확인'
-if (-not (Test-Admin)) { Die '관리자 권한 PowerShell 에서 실행하세요 (로그인 전에도 켜지게 등록하려면 한 번 필요)' }
+if ($Update) {
+  if (-not (Get-CurrentTarget)) { Die '켜진 판이 없음. 처음 한 번은 관리자 권한으로 deploy.ps1 을 그냥 돌려야 함' }
+  Write-Host '자동 업데이트: 관리자 권한 없이 판만 바꿈'
+} elseif (-not (Test-Admin)) { Die '관리자 권한 PowerShell 에서 실행하세요 (로그인 전에도 켜지게 등록하려면 한 번 필요)' }
 $User = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 Write-Host "사용자: $User"
 
@@ -100,46 +106,74 @@ if (Test-Path $Db) {
 
 Say '6) 바꿔 끼우기'
 $Prev = Get-CurrentTarget
-Stop-Naeil
-Set-Current $Rel
+if ($Update) {
+  # 켜진 서버는 그대로 둔 채 바로가기만 바꾸고, 실행기에 다시 켜기를 요청한다
+  Set-Current $Rel
+  if (-not (Request-Restart)) {
+    Set-Current $Prev
+    [void](Request-Restart)
+    Die '실행기가 다시 켜기 요청을 받지 않음 (실행기가 옛 판이면 관리자 배포를 한 번 더). 이전 판으로 되돌림'
+  }
+} else {
+  Stop-Naeil
+  Set-Current $Rel
+}
 if ($Prev) { Write-Host ("지금 릴리스: {0} (이전: {1})" -f $RelId, (Split-Path $Prev -Leaf)) } else { Write-Host "지금 릴리스: $RelId" }
 
 Say '7) 자동 실행 설정'
 # 실행기 설정. node 가 읽으니 머리표 없는 UTF-8 로
 $cfg = @{ port = $Port; db = $Db; logDir = $LogDir } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $AppHome 'service.json'), $cfg, (New-Object System.Text.UTF8Encoding $false))
-$Svc = Join-Path $Current 'scripts\service.mjs'
-# 로그인하지 않아도 이 사용자로 돈다(S4U, 암호를 저장하지 않음). 이 컴퓨터 안의 파일만 쓰므로 충분
-$principal = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited
-$serverSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-  -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
-$serverAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" server "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
-Register-ScheduledTask -TaskName $TaskServer -Description 'naeil 서버 (scripts/windows/deploy.ps1 이 등록)' `
-  -Action $serverAct -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $serverSet -Force | Out-Null
-$backupSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-  -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
-$backupAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" backup "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
-Register-ScheduledTask -TaskName $TaskBackup -Description 'naeil 매일 백업 (scripts/windows/deploy.ps1 이 등록)' `
-  -Action $backupAct -Trigger (New-ScheduledTaskTrigger -Daily -At '04:17') -Principal $principal -Settings $backupSet -Force | Out-Null
-# 가져오기: 한 시간마다 (vault 요청함 처리, 출처 가져오기, 오늘 요약). 설정이 없으면 할 일 없이 끝남
-$importSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-  -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew
-$importAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" import "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
-$importTrig = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1)
-Register-ScheduledTask -TaskName $TaskImport -Description 'naeil 가져오기, 한 시간마다 (scripts/windows/deploy.ps1 이 등록)' `
-  -Action $importAct -Trigger $importTrig -Principal $principal -Settings $importSet -Force | Out-Null
-$importCfg = Join-Path $AppHome 'import.json'
-if (-not (Test-Path $importCfg)) { Write-Host "가져오기 설정이 아직 없음: $importCfg (docs/ops/running.md 「가져오기와 vault 다리」)" }
-Write-Host "등록: $TaskServer (컴퓨터 켜질 때), $TaskBackup (매일 04:17), $TaskImport (한 시간마다)"
-Start-Naeil
+if ($Update) {
+  Write-Host '자동 업데이트: 등록은 그대로 둠'
+} else {
+  $Svc = Join-Path $Current 'scripts\service.mjs'
+  # 로그인하지 않아도 이 사용자로 돈다(S4U, 암호를 저장하지 않음). 이 컴퓨터 안의 파일만 쓰므로 충분
+  $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited
+  $serverSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+  $serverAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" server "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
+  Register-ScheduledTask -TaskName $TaskServer -Description 'naeil 서버 (scripts/windows/deploy.ps1 이 등록)' `
+    -Action $serverAct -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $principal -Settings $serverSet -Force | Out-Null
+  $backupSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
+  $backupAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" backup "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
+  Register-ScheduledTask -TaskName $TaskBackup -Description 'naeil 매일 백업 (scripts/windows/deploy.ps1 이 등록)' `
+    -Action $backupAct -Trigger (New-ScheduledTaskTrigger -Daily -At '04:17') -Principal $principal -Settings $backupSet -Force | Out-Null
+  # 가져오기: 한 시간마다 (vault 요청함 처리, 출처 가져오기, 오늘 요약). 설정이 없으면 할 일 없이 끝남
+  $importSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew
+  $importAct = New-ScheduledTaskAction -Execute $Node -Argument ('"{0}" import "{1}"' -f $Svc, $AppHome) -WorkingDirectory $AppHome
+  $importTrig = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1)
+  Register-ScheduledTask -TaskName $TaskImport -Description 'naeil 가져오기, 한 시간마다 (scripts/windows/deploy.ps1 이 등록)' `
+    -Action $importAct -Trigger $importTrig -Principal $principal -Settings $importSet -Force | Out-Null
+  $importCfg = Join-Path $AppHome 'import.json'
+  if (-not (Test-Path $importCfg)) { Write-Host "가져오기 설정이 아직 없음: $importCfg (docs/ops/running.md 「가져오기와 vault 다리」)" }
+  # 자동 업데이트: 10분마다 main 에 자동 검사를 통과한 새 판이 있으면 받아서 배포 (관리자 권한 없이, update.ps1)
+  $updateSet = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
+  $updatePs = Join-Path $Repo 'scripts\windows\update.ps1'
+  $updateAct = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"' -f $updatePs) -WorkingDirectory $Repo
+  $updateTrig = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes(3) -RepetitionInterval (New-TimeSpan -Minutes 10)
+  Register-ScheduledTask -TaskName $TaskUpdate -Description 'naeil 자동 업데이트, 10분마다 (scripts/windows/deploy.ps1 이 등록)' `
+    -Action $updateAct -Trigger $updateTrig -Principal $principal -Settings $updateSet -Force | Out-Null
+  Write-Host "등록: $TaskServer (컴퓨터 켜질 때), $TaskBackup (매일 04:17), $TaskImport (한 시간마다), $TaskUpdate (10분마다)"
+  Start-Naeil
+}
 
 Say '8) 확인'
 $h = Wait-Health 30
 if (-not $h) {
   if ($Prev -and (Test-Path $Prev)) {
-    Stop-Naeil
-    Set-Current $Prev
-    Start-Naeil
+    if ($Update) {
+      Set-Current $Prev
+      [void](Request-Restart)
+    } else {
+      Stop-Naeil
+      Set-Current $Prev
+      Start-Naeil
+    }
     Die ("새 판이 켜지지 않아 이전 판({0})으로 되돌림. 기록: {1}\server.err.log, {1}\service.log" -f (Split-Path $Prev -Leaf), $LogDir)
   }
   Die "켜지지 않음. 기록: $LogDir\server.err.log, $LogDir\service.log"

@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Continue'
 $rel = Join-Path $Current 'RELEASE'
 if (Test-Path $rel) { Write-Host ("릴리스:    {0}" -f (Get-Content $rel -Raw).Trim()) } else { Write-Host '릴리스:    없음 (deploy.ps1 을 먼저)' }
 Write-Host ("자료:      {0} ({1})" -f $Db, $(if (Test-Path $Db) { '있음' } else { '없음' }))
-foreach ($name in @($TaskServer, $TaskBackup, $TaskImport)) {
+foreach ($name in @($TaskServer, $TaskBackup, $TaskImport, $TaskUpdate)) {
   $t = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
   if (-not $t) { Write-Host "자동 실행: $name 등록 안 됨"; continue }
   $i = Get-ScheduledTaskInfo -TaskName $name

@@ -14,6 +14,7 @@ $Port = if ($env:NAEIL_PORT) { [int]$env:NAEIL_PORT } else { 3700 }
 $TaskServer = 'naeil-server'
 $TaskBackup = 'naeil-backup'
 $TaskImport = 'naeil-import'
+$TaskUpdate = 'naeil-update'
 $HealthUrl = "http://127.0.0.1:$Port/health"
 
 # 바깥 프로그램(git, powercfg 등)을 오류 출력은 버리고 돌린다.
@@ -84,6 +85,23 @@ function Stop-Naeil {
   Get-NaeilProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Start-Sleep -Seconds 1
   if (Test-Listening) { Die "서버가 꺼지지 않음 (포트 $Port 를 다른 프로그램이 쓰는지 확인)" }
+}
+
+# 다시 켜기 요청: 실행기(service.mjs)가 restart.request 를 보고 서버를 곱게 끈 뒤 current 의 판으로 바로 다시 켠다.
+# 작업 스케줄러를 건드리지 않아 관리자 권한이 없어도 된다 (자동 업데이트). 실행기가 새로 켠 것까지 기다린다
+function Request-Restart([int]$Seconds = 40) {
+  $stateFile = Join-Path $LogDir 'service-state.json'
+  $before = 0
+  if (Test-Path $stateFile) { $before = [int]((Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json).runs) }
+  Set-Content -Path (Join-Path $AppHome 'restart.request') -Value 'update' -Encoding ASCII
+  $end = (Get-Date).AddSeconds($Seconds)
+  while ((Get-Date) -lt $end) {
+    Start-Sleep -Milliseconds 500
+    if (-not (Test-Path $stateFile)) { continue }
+    $s = Get-Content $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([int]$s.runs -gt $before -and $s.pid) { return $true }
+  }
+  return $false
 }
 
 function Start-Naeil {

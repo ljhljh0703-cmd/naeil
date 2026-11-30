@@ -39,7 +39,7 @@ function makeHome(): string {
   // PowerShell 이 쓴 것처럼 머리표(BOM)를 붙여 둔다
   writeFileSync(
     join(home, "service.json"),
-    `﻿${JSON.stringify({ port: 3999, db: join(home, "naeil.db"), logDir: join(home, "logs"), restartDelayMs: 100 })}`,
+    `﻿${JSON.stringify({ port: 3999, db: join(home, "naeil.db"), logDir: join(home, "logs"), restartDelayMs: 100, restartPollMs: 50 })}`,
   );
   return home;
 }
@@ -107,6 +107,21 @@ describe("윈도우 실행기", () => {
     await until(() => state(home).runs === 2 && state(home).pid !== null);
     expect(state(home).lastExit.code).toBe(75);
     expect(readFileSync(join(home, "logs", "service.log"), "utf8")).toContain("다시 켬");
+  });
+
+  it("다시 켜기 요청 파일: 서버를 곱게 끄고(0 이어도) 바로 다시 켜며, 요청 파일은 지움", async () => {
+    // 자동 업데이트가 관리자 권한 없이 새 판을 띄우는 길 (scripts/windows/update.ps1)
+    const home = makeHome();
+    run("server", home, { FAKE_PLAN: "ww" });
+    await until(() => runs(home).length === 1 && state(home).pid !== null);
+    writeFileSync(join(home, "restart.request"), "x");
+    await until(() => runs(home).length === 2);
+    expect(closed(home)).toBe(true); // 입력 통로로 곱게 꺼짐
+    expect(existsSync(join(home, "restart.request"))).toBe(false);
+    await until(() => state(home).runs === 2 && state(home).pid !== null);
+    expect(readFileSync(join(home, "logs", "service.log"), "utf8")).toContain(
+      "요청대로 껐다 다시 켬",
+    );
   });
 
   it("서버가 0 으로 끝나면 다시 켜지 않고 실행기도 끝남", async () => {
