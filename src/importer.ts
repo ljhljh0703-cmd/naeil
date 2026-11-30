@@ -182,6 +182,18 @@ export async function runImport(
         continue;
       }
       const key = src.type === "github" ? `github:${src.repo}` : `vault:${source}`;
+      if (store.sourceTrashed(key)) {
+        const result = {
+          created: 0,
+          updated: 0,
+          closed: 0,
+          reopened: 0,
+          same: 0,
+          skipped: known.length,
+        };
+        sources.push({ source, project, result });
+        continue;
+      }
       const projectId = store.ensureProject(IMPORTER, project, key);
       sources.push({
         source,
