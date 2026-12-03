@@ -46,9 +46,14 @@ describe("일 번호", () => {
   it("마이그레이션 013 은 만든 순서대로 번호를 채움", () => {
     const p = s.createProject(me, "p");
     const ids = ["x", "y", "z"].map((t) => s.createTask(me, { projectId: p, title: t }));
+    expect(migrateDownOne(db)).toBe("015_setting_changes");
     expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
-    expect(migrateUp(db)).toEqual(["013_project_tags", "014_project_category"]);
+    expect(migrateUp(db)).toEqual([
+      "013_project_tags",
+      "014_project_category",
+      "015_setting_changes",
+    ]);
     expect(ids.map(seq)).toEqual([1, 2, 3]);
   });
 });

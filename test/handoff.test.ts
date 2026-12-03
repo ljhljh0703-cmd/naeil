@@ -212,6 +212,7 @@ describe("기능 스위치", () => {
     const { t } = await setup();
     expect((await call("GET", "/v1/settings")).json().items).toEqual([
       expect.objectContaining({ name: "handoff", label: "인수인계 문서", enabled: true }),
+      expect.objectContaining({ name: "claude-mode", enabled: true }),
     ]);
     await call("PUT", "/v1/settings/{name}", {
       url: "/v1/settings/handoff",

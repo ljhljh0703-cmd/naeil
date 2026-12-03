@@ -410,6 +410,9 @@ registerItemType<ApiTask>("task", {
 // ── 마지막에 한 일 (변경 기록 한 줄) ──
 
 function changeTarget(c: Change, ctx: Ctx): string {
+  if (c.entity === "setting") {
+    return typeof c.details?.label === "string" ? c.details.label : "기능 설정";
+  }
   if (c.entity === "task") {
     return (
       ctx.tasks.find((t) => t.id === c.entityId)?.title ??
@@ -445,7 +448,9 @@ function changeTag(c: Change, ctx: Ctx): Tag | undefined {
 const DETAIL_KEY: Record<string, string> = {
   from: "바꾸기 전",
   to: "바꾼 뒤",
-  reason: "멈춘 이유",
+  reason: "이유",
+  label: "설정 이름",
+  enabled: "상태",
   held_by: "잡은 세션",
   title: "제목",
   name: "이름",
@@ -467,6 +472,7 @@ const DETAIL_KEY: Record<string, string> = {
 };
 
 function detailValue(key: string, v: unknown, ctx: Ctx): string | null {
+  if (key === "enabled" && typeof v === "boolean") return v ? "켜짐" : "꺼짐";
   if (key === "milestone_id") return v ? (milestoneOf(ctx, String(v))?.name ?? "(휴지통)") : "없음";
   if (v === null || v === undefined || v === "") return null;
   const s = String(v);
@@ -484,7 +490,7 @@ registerItemType<Change>("change", {
     ref: { type: "change", id: String(c.id) },
     title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
     tag: changeTag(c, ctx),
-    meta: `${timeOf(c.at)} · ${whoOf(c.actor, c.session)}`,
+    meta: `${timeOf(c.at)} / ${whoOf(c.actor, c.session)}`,
   }),
   detail: (c, ctx) => {
     const targetRef: ItemRef | null =
@@ -496,7 +502,7 @@ registerItemType<Change>("change", {
     }));
     return {
       title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
-      meta: `${timeOf(c.at)} · ${whoOf(c.actor, c.session)}`,
+      meta: `${timeOf(c.at)} / ${whoOf(c.actor, c.session)}`,
       sections: [
         {
           id: "who",

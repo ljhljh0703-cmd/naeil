@@ -1,0 +1,12 @@
+{
+  "name": "naeil-local",
+  "owner": { "name": "naeil" },
+  "metadata": { "description": "내일은내일 로컬 플러그인" },
+  "plugins": [
+    {
+      "name": "naeil",
+      "source": "./naeil",
+      "description": "클로드 코드에서 오늘 할 일과 진행을 봅니다."
+    }
+  ]
+}

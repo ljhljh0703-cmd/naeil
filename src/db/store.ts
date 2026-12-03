@@ -141,6 +141,7 @@ export type DecisionAsk = {
 // 스위치는 화면만 숨긴다. 경계 규칙(사람 확인 대기, 검증됨은 전용 API 키만)은 스위치와 무관하게 늘 적용
 export const SWITCHES = {
   handoff: "인수인계 문서",
+  "claude-mode": "클로드 코드 모드 연결",
 } as const;
 export type SwitchName = keyof typeof SWITCHES;
 export type Setting = {
@@ -206,7 +207,7 @@ export type ChangeRow = {
 export type ChangeFilter = {
   actor?: string;
   actorKind?: ActorKind;
-  entity?: "project" | "milestone" | "task";
+  entity?: "project" | "milestone" | "task" | "setting";
   entityId?: string;
   since?: string; // 한국 날짜 YYYY-MM-DD (그날 0시부터)
   until?: string; // 한국 날짜 YYYY-MM-DD (그날 끝까지)
@@ -835,18 +836,35 @@ export class Store {
     this.updateTask(who, id, { status });
   }
 
-  block(who: Who, id: string, reason: BlockedReason, heldBy?: string): void {
-    const before = this.mustTask(id);
-    this.guardHold(who, before);
-    if (before.status === "done") {
-      throw new RuleViolation("blocked-done", "끝난 일에는 멈춘 이유를 붙이지 않는다");
-    }
+  block(who: Who, id: string, reason: BlockedReason, heldBy?: string, note?: string): void {
     if (heldBy !== undefined && reason !== "ai_working") {
       throw new RuleViolation("held-by-not-ai", "잡은 세션은 「AI 작업 중」일 때만");
     }
     this.db.transaction(() => {
-      this.bump(id, undefined, "blocked_reason = ?, held_by = ?", [reason, heldBy ?? null]);
-      this.log(who, "task", id, "block", { reason, held_by: heldBy ?? null });
+      const before = this.mustTask(id);
+      this.guardHold(who, before);
+      if (before.status === "done") {
+        throw new RuleViolation("blocked-done", "끝난 일에는 멈춘 이유를 붙이지 않는다");
+      }
+      if (note === undefined) {
+        this.bump(id, undefined, "blocked_reason = ?, held_by = ?", [reason, heldBy ?? null]);
+      } else {
+        if (reason !== "tech" || !note.trim()) {
+          throw new RuleViolation("block-note", "막힌 이유는 기술 문제에 한 줄로 남겨요");
+        }
+        if (before.blocked_reason === "my_decision") {
+          throw new RuleViolation("decision-pending", "작가의 결정을 기다려요");
+        }
+        this.bump(id, undefined, `blocked_reason = ?, progress_note = ?, ${CLEAR_HOLD}`, [
+          reason,
+          note.trim(),
+        ]);
+      }
+      this.log(who, "task", id, "block", {
+        reason,
+        held_by: note === undefined ? (heldBy ?? null) : null,
+        ...(note === undefined ? {} : { progress_note: note.trim() }),
+      });
     })();
   }
 
@@ -1386,20 +1404,27 @@ export class Store {
 
   // 작가와 AI 모두 바꿀 수 있다 (작가 결정 2026-11-13 「AI도 바꿀 수 있게」). AI 는 이유 한 줄이 필수
   setSetting(who: Who, name: string, enabled: boolean, reason?: string | null): Setting {
-    if (!(name in SWITCHES)) throw new NotFound(`없는 기능 설정: ${name}`);
+    if (!Object.hasOwn(SWITCHES, name)) throw new NotFound(`없는 기능 설정: ${name}`);
     const { actor, kind } = norm(who);
     const why = reason?.trim() || null;
     if (kind === "ai" && !why) {
       throw new RuleViolation("reason-required", "AI 가 기능 설정을 바꿀 때는 이유 한 줄이 필요");
     }
-    this.db
-      .prepare(
-        `INSERT INTO settings (workspace_id, name, enabled, reason, changed_by, changed_kind, changed_at)
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO settings (workspace_id, name, enabled, reason, changed_by, changed_kind, changed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (workspace_id, name) DO UPDATE SET enabled = excluded.enabled, reason = excluded.reason,
            changed_by = excluded.changed_by, changed_kind = excluded.changed_kind, changed_at = excluded.changed_at`,
-      )
-      .run(this.workspace, name, enabled ? 1 : 0, why, actor, kind, this.now());
+        )
+        .run(this.workspace, name, enabled ? 1 : 0, why, actor, kind, this.now());
+      this.log(who, "setting", name, "update", {
+        label: SWITCHES[name as SwitchName],
+        enabled,
+        reason: why,
+      });
+    })();
     return this.listSettings().find((s) => s.name === name) as Setting;
   }
 

@@ -40,7 +40,16 @@ import { buildHandoff } from "./handoff.js";
 import { type DbState, dbChecker, type WebState } from "./health.js";
 import { IdempotencyStore, requestHash } from "./idempotency.js";
 import { VERSION } from "./paths.js";
-import { buildToday, etag, toChange, toDecision, toMilestone, toProject, toTask } from "./shape.js";
+import {
+  buildMode,
+  buildToday,
+  etag,
+  toChange,
+  toDecision,
+  toMilestone,
+  toProject,
+  toTask,
+} from "./shape.js";
 import { allowedKinds, routeSchema, specSchemaBundle, toFastifyPath } from "./spec.js";
 import { kstDate } from "./today.js";
 
@@ -222,6 +231,16 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
           throw new Forbidden(
             `${method} ${specPath} 는 ${who.join(", ")} API 키만 부를 수 있음 (이 키: ${kind})`,
           );
+        }
+        const modeRequest =
+          req.headers["x-naeil-mode"] === "1" &&
+          ((method === "PATCH" && specPath === "/v1/tasks/{taskId}") ||
+            specPath === "/v1/mode" ||
+            specPath === "/v1/handoff" ||
+            specPath === "/v1/tasks/{taskId}/block");
+        if (modeRequest && kind !== "ai") throw new Forbidden("모드 연결에는 AI API 키가 필요해요");
+        if ((modeRequest || specPath === "/v1/mode") && !storeFor(req).isOn("claude-mode")) {
+          throw new RuleViolation("switch-off", "클로드 코드 모드 연결이 꺼져 있어요");
         }
       },
       handler,
@@ -450,8 +469,8 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
 
   route("PUT", "/v1/tasks/{taskId}/block", async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
-    const b = req.body as { reason: BlockedReason; heldBy?: string };
-    storeFor(req).block(req.who, taskId, b.reason, b.heldBy);
+    const b = req.body as { reason: BlockedReason; heldBy?: string; note?: string };
+    storeFor(req).block(req.who, taskId, b.reason, b.heldBy, b.note);
     return sendTask(req, reply, taskId);
   });
 
@@ -505,6 +524,11 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   route("GET", "/v1/today", async (req) => {
     const q = req.query as { day?: string };
     return todayBody(req, q.day ?? kstDate(clock()));
+  });
+
+  route("GET", "/v1/mode", async (req) => {
+    const now = clock();
+    return buildMode(storeFor(req), kstDate(now), now);
   });
 
   route("PUT", "/v1/today", async (req) => {

@@ -69,6 +69,7 @@ describe("우선순위와 지금 할 것", () => {
 
 describe("마이그레이션 012", () => {
   it("끝난 할 일에 열린 질문만 닫고, 열린 할 일의 질문은 그대로", () => {
+    expect(migrateDownOne(db)).toBe("015_setting_changes");
     expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
     expect(migrateDownOne(db)).toBe("012_priority_close_stale");
@@ -91,6 +92,7 @@ describe("마이그레이션 012", () => {
       "012_priority_close_stale",
       "013_project_tags",
       "014_project_category",
+      "015_setting_changes",
     ]);
     const d = (id: string) =>
       db.prepare("SELECT answer, answered_at FROM decisions WHERE id = ?").get(id) as {

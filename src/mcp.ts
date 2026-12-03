@@ -21,7 +21,11 @@ export const FIRST_BUNDLE = [
   "askDecision",
   "getDecision",
   "getHandoff",
+  "getMode",
+  "setSetting",
 ] as const;
+
+const MODE_TOOLS = ["getMode", "updateTask", "blockTask", "getHandoff"] as const;
 
 type JsonSchema = Record<string, unknown>;
 type Param = {
@@ -171,7 +175,13 @@ export type Fetcher = (
   init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-export type Conn = { url: string; apiKey: string; session?: string | null; fetch?: Fetcher };
+export type Conn = {
+  url: string;
+  apiKey: string;
+  session?: string | null;
+  mode?: boolean;
+  fetch?: Fetcher;
+};
 
 // 작업판 서버 연결의 경계 (작업 지침 「외부 실행기 연결은 한 경계에서」): 요청 하나는 15초에 끊고,
 // 연결이 안 되면 도구 오류로 돌려준다. 쓰기 요청은 서버에서 처리됐는지 모르므로 다시 보내지 않는다(다시 보낼지는 부르는 쪽이 읽어 보고 정함)
@@ -192,6 +202,7 @@ export async function callTool(conn: Conn, tool: Tool, args: Record<string, unkn
   }
   const headers: Record<string, string> = { authorization: `Bearer ${conn.apiKey}` };
   if (conn.session) headers["x-naeil-session"] = conn.session;
+  if (conn.mode) headers["x-naeil-mode"] = "1";
   if (typeof args.hold === "string" && args.hold) headers["x-naeil-hold"] = args.hold;
   let body: string | undefined;
   if (tool.hasBody && args.body !== undefined) {
@@ -231,7 +242,7 @@ export async function callTool(conn: Conn, tool: Tool, args: Record<string, unkn
 }
 
 export function buildMcpServer(conn: Conn, version: string): Server {
-  const tools = buildTools();
+  const tools = buildTools(conn.mode ? MODE_TOOLS : FIRST_BUNDLE);
   const server = new Server(
     { name: "naeil", version },
     { capabilities: { tools: {} }, instructions: `내일은내일 작업판 도구. ${FENCE_RULE}` },

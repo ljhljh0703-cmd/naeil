@@ -114,3 +114,34 @@ export function buildToday(s: Store, day: string, now: Date) {
       })),
   };
 }
+
+export function buildMode(s: Store, day: string, now: Date) {
+  const today = buildToday(s, day, now);
+  const current = today.now;
+  const milestone = current?.milestoneId ? s.getMilestone(current.milestoneId) : null;
+  const tasks = s.listTasks();
+  const milestoneTasks = milestone
+    ? tasks.filter((task) => task.milestone_id === milestone.id)
+    : [];
+  const at = now.toISOString();
+  const sessions = new Set<string>();
+  for (const task of tasks) {
+    if (task.held_by && task.hold_id && task.hold_expires_at && task.hold_expires_at > at) {
+      sessions.add(task.held_by);
+    }
+  }
+  return {
+    now: current
+      ? { id: current.id, title: current.title, externalText: current.externalText }
+      : null,
+    milestone: milestone
+      ? {
+          name: milestone.name,
+          done: milestoneTasks.filter((task) => task.status === "done").length,
+          total: milestoneTasks.length,
+        }
+      : null,
+    heldSessions: [...sessions].sort(),
+    authorWaiting: today.waitingOnMe.length,
+  };
+}
