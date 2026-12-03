@@ -10,6 +10,12 @@ import {
   RuleViolation,
   VersionMismatch,
 } from "../errors.js";
+import {
+  listVerificationRuns,
+  receiveVerification,
+  type VerificationInput,
+  type VerificationRun,
+} from "../verification.js";
 
 export const STATUSES = ["todo", "doing", "done"] as const;
 export const BLOCKED_REASONS = ["my_decision", "ai_working", "external", "tech"] as const;
@@ -858,6 +864,33 @@ export class Store {
       this.bump(id, undefined, "ops_issue_url = ?", [address]);
       this.log(who, "task", id, "update", { ops_issue_url: address });
     })();
+  }
+
+  recordVerification(who: Who, id: string, run: VerificationInput): VerificationRun {
+    const { actor, kind } = norm(who);
+    return receiveVerification(
+      this.db,
+      {
+        workspace: this.workspace,
+        taskId: id,
+        actor,
+        kind,
+        issueUrl: () => this.mustTask(id).ops_issue_url ?? null,
+        now: () => this.now(),
+        log: ({ commit, executionId, result }) =>
+          this.log(who, "task", id, "verification-recorded", { commit, executionId, result }),
+      },
+      run,
+    );
+  }
+
+  listVerificationRuns(id: string): VerificationRun[] {
+    return listVerificationRuns(
+      this.db,
+      this.workspace,
+      id,
+      this.mustTask(id).ops_issue_url ?? null,
+    );
   }
 
   block(who: Who, id: string, reason: BlockedReason, heldBy?: string, note?: string): void {

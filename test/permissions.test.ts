@@ -71,7 +71,11 @@ describe("권한표는 명세서에 있다", () => {
     expect(who("post", "/v1/projects/{projectId}/revive")).toEqual(["human"]);
     expect(who("post", "/v1/tasks/{taskId}/decision/answer")).toEqual(["human"]);
     for (const o of ops().filter((o) => o.path.startsWith("/v1/") && o.method !== "get")) {
-      expect(o.who, `${o.method} ${o.path}`).not.toContain("ci");
+      if (o.method === "post" && o.path === "/v1/tasks/{taskId}/verification") {
+        expect(o.who).toEqual(["ci"]);
+      } else {
+        expect(o.who, `${o.method} ${o.path}`).not.toContain("ci");
+      }
     }
   });
 });
@@ -97,7 +101,7 @@ describe("서버가 권한표대로 막는다", () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it("자동 검사 API 키는 읽을 수 있고 쓰면 403", async () => {
+  it("자동 검사 API 키는 읽을 수 있고 일반 할 일 생성은 403", async () => {
     expect((await call("ci", "GET", "/v1/projects")).statusCode).toBe(200);
     const res = await call("ci", "POST", "/v1/tasks", { projectId: project, title: "일" });
     expect(res.statusCode).toBe(403);
