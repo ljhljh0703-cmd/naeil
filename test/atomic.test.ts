@@ -159,3 +159,28 @@ describe("AI 가 외부 입력 할 일을 끝낼 때: 질문과 기록은 한 �
     expect(t?.title).toBe("외부");
   });
 });
+
+it("수정 커밋은 변경 기록 저장이 실패하면 돌아가고 다시 시도할 수 있다", async () => {
+  const store = new Store(db);
+  const who = { actor: "author", kind: "human" } as const;
+  const id = store.createTask(who, { projectId: await newProject(), title: "수정 커밋" });
+  const first = "a".repeat(40);
+  const second = "b".repeat(40);
+  store.setOpsIssue(who, id, "https://ops.example.test/incidents/1");
+  store.setFixCommit(who, id, first);
+  const before = store.getTask(id);
+  const filter = { entity: "task", entityId: id, action: "fix-commit" } as const;
+  const records = store.listChanges(filter);
+
+  db.exec(`CREATE TRIGGER fail_fix_commit_log BEFORE INSERT ON change_log
+           WHEN NEW.entity = 'task' AND NEW.action = 'fix-commit'
+           BEGIN SELECT RAISE(ABORT, '기록 저장 실패 주입'); END`);
+  expect(() => store.setFixCommit(who, id, second)).toThrow("기록 저장 실패 주입");
+  expect(store.getTask(id)).toEqual(before);
+  expect(store.listChanges(filter)).toEqual(records);
+
+  db.exec("DROP TRIGGER fail_fix_commit_log");
+  store.setFixCommit(who, id, second);
+  expect(store.getTask(id)?.fix_commit).toBe(second);
+  expect(store.listChanges(filter)).toHaveLength(records.length + 1);
+});

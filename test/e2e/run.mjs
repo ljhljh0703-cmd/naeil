@@ -30,6 +30,7 @@ const ALL = [
   "handoff",
   "mode",
   "ops-issue",
+  "verification",
 ];
 const pick = process.argv.slice(2);
 const flows = pick.length > 0 ? pick : ALL;

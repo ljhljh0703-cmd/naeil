@@ -11,10 +11,13 @@ import {
   VersionMismatch,
 } from "../errors.js";
 import {
+  latestVerificationRun,
   listVerificationRuns,
+  normalizeCommit,
   receiveVerification,
   type VerificationInput,
   type VerificationRun,
+  type VerificationStatus,
 } from "../verification.js";
 
 export const STATUSES = ["todo", "doing", "done"] as const;
@@ -114,6 +117,7 @@ export type Task = {
   // 프로젝트 안 번호 (013)
   seq?: number | null;
   ops_issue_url?: string | null;
+  fix_commit?: string | null;
 };
 
 export type Decision = {
@@ -150,6 +154,7 @@ export type DecisionAsk = {
 export const SWITCHES = {
   handoff: "인수인계 문서",
   "claude-mode": "클로드 코드 모드 연결",
+  verification: "검증 규칙",
 } as const;
 export type SwitchName = keyof typeof SWITCHES;
 export type Setting = {
@@ -861,7 +866,7 @@ export class Store {
     this.db.transaction(() => {
       const task = this.mustTask(id);
       if ((task.ops_issue_url ?? null) === address) return;
-      this.bump(id, undefined, "ops_issue_url = ?", [address]);
+      this.bump(id, undefined, "ops_issue_url = ?, fix_commit = NULL", [address]);
       this.log(who, "task", id, "update", { ops_issue_url: address });
     })();
   }
@@ -891,6 +896,41 @@ export class Store {
       id,
       this.mustTask(id).ops_issue_url ?? null,
     );
+  }
+
+  setFixCommit(who: Who, id: string, input: string | null): void {
+    const { kind } = norm(who);
+    if (kind !== "human" && kind !== "ai") throw new Forbidden("수정 커밋은 사람과 AI가 기록해요");
+    const commit = input === null ? null : normalizeCommit(input);
+    this.db.transaction(() => {
+      const t = this.mustTask(id);
+      if (!t.ops_issue_url)
+        throw new RuleViolation("ops-issue-required", "먼저 운영 이슈를 연결해 주세요");
+      this.guardHold(who, t);
+      if ((t.fix_commit ?? null) === commit) return;
+      this.bump(id, undefined, "fix_commit = ?", [commit]);
+      this.log(who, "task", id, "fix-commit", { commit });
+    })();
+  }
+
+  verificationStatus(id: string): VerificationStatus {
+    if (!this.isOn("verification"))
+      throw new RuleViolation("switch-off", "검증 규칙이 꺼져 있어요");
+    const task = this.mustTask(id);
+    if (!task.ops_issue_url)
+      throw new RuleViolation("ops-issue-required", "먼저 운영 이슈를 연결해 주세요");
+    const fixedCommit = task.fix_commit ?? null;
+    const run = fixedCommit
+      ? latestVerificationRun(this.db, this.workspace, id, task.ops_issue_url, fixedCommit)
+      : null;
+    const decision = this.getDecision(id);
+    let author: VerificationStatus["author"] = "waiting";
+    if (decision?.kind === "done_check" && decision.answered_at) {
+      if (decision.answer !== DONE_CHECK.options?.[0]) author = "changes-requested";
+      else if (task.status === "done") author = "confirmed";
+    }
+    const verdict = run ? (run.commit === fixedCommit ? run.result : "stale") : "unknown";
+    return { fixedCommit, verdict, author, run };
   }
 
   block(who: Who, id: string, reason: BlockedReason, heldBy?: string, note?: string): void {

@@ -316,6 +316,7 @@ export function App() {
       progress: () => api.setProgress(id, value?.trim() ? value : null),
       "ops-issue": () => api.setOpsIssue(id, value ?? ""),
       "unlink-ops-issue": () => api.setOpsIssue(id, null),
+      "fix-commit": () => api.setFixCommit(id, value ?? ""),
       trash: async () => {
         await api.trash(id);
         if (open.ref && refKey(open.ref) === refKey(ref)) closeItem();
@@ -337,7 +338,17 @@ export function App() {
 
   const now = new Date();
   const handoffOn = settings.find((x) => x.name === "handoff")?.enabled ?? true;
-  const ctx: Ctx = { tasks, changes, projects, milestones, now, decisions, handoffOn };
+  const verificationOn = settings.find((x) => x.name === "verification")?.enabled ?? true;
+  const ctx: Ctx = {
+    tasks,
+    changes,
+    projects,
+    milestones,
+    now,
+    decisions,
+    handoffOn,
+    verificationOn,
+  };
   // 서버가 고른 것을 화면이 가진 같은 할 일로 찾는다 (판 표시 등이 한 곳에서 오게)
   const byIds = (list: { id: string }[] | undefined) =>
     (list ?? []).map((x) => tasks.find((t) => t.id === x.id)).filter((t): t is ApiTask => !!t);
@@ -360,7 +371,7 @@ export function App() {
     ...c,
     status: undefined,
   }));
-  const recentCards = foldImports(changes)
+  const recentCards = foldImports(changes.filter((change) => change.entity !== "setting"))
     .slice(0, 6)
     .map((row) => {
       const c = cardOf(ctx, { type: "change", id: String(row.change.id) });

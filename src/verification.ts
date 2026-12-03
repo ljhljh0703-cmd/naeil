@@ -17,6 +17,20 @@ export type VerificationInput = {
 
 export type VerificationRun = VerificationInput & { recordedBy: string; recordedAt: string };
 
+export type VerificationStatus = {
+  fixedCommit: string | null;
+  verdict: VerificationInput["result"] | "stale" | "unknown";
+  author: "waiting" | "confirmed" | "changes-requested";
+  run: VerificationRun | null;
+};
+
+export function normalizeCommit(commit: string): string {
+  if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(commit)) {
+    throw new BadInput("전체 커밋 번호를 입력해 주세요");
+  }
+  return commit.toLowerCase();
+}
+
 function address(input: string): string {
   let url: URL;
   try {
@@ -53,7 +67,7 @@ export function receiveVerification(
     ...input,
     issueUrl: address(input.issueUrl),
     evidenceUrl: address(input.evidenceUrl),
-    commit: input.commit.toLowerCase(),
+    commit: normalizeCommit(input.commit),
     finishedAt: finished.toISOString(),
   };
   return db.transaction(() => {
@@ -106,4 +120,20 @@ export function listVerificationRuns(
       WHERE workspace_id = ? AND task_id = ? AND issue_url = ?
       ORDER BY finished_at DESC, execution_id DESC LIMIT 50`)
     .all(workspace, taskId, issueUrl) as VerificationRun[];
+}
+
+export function latestVerificationRun(
+  db: Database.Database,
+  workspace: string,
+  taskId: string,
+  issueUrl: string,
+  commit: string,
+): VerificationRun | null {
+  return (
+    (db
+      .prepare(`SELECT ${FIELDS} FROM verification_runs
+        WHERE workspace_id = ? AND task_id = ? AND issue_url = ?
+        ORDER BY (commit_sha = ?) DESC, finished_at DESC, execution_id DESC LIMIT 1`)
+      .get(workspace, taskId, issueUrl, commit) as VerificationRun | undefined) ?? null
+  );
 }

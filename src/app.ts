@@ -480,6 +480,18 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return { items: storeFor(req).listVerificationRuns(taskId) };
   });
 
+  route("GET", "/v1/tasks/{taskId}/verification-status", async (req) => {
+    const { taskId } = req.params as { taskId: string };
+    return storeFor(req).verificationStatus(taskId);
+  });
+
+  route("PUT", "/v1/tasks/{taskId}/fix-commit", async (req, reply) => {
+    const { taskId } = req.params as { taskId: string };
+    const { commit } = req.body as { commit: string | null };
+    storeFor(req).setFixCommit(req.who, taskId, commit);
+    return sendTask(req, reply, taskId);
+  });
+
   route("POST", "/v1/tasks/{taskId}/verification", async (req) => {
     const { taskId } = req.params as { taskId: string };
     return storeFor(req).recordVerification(req.who, taskId, req.body as VerificationInput);
