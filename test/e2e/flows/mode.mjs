@@ -36,7 +36,7 @@ async function checkModeMcp({ base, api, ai, aiKey, setting, taskId }) {
       assert.equal(result.isError, true);
       const problem = JSON.parse(result.content[0].text);
       assert.equal(problem.status, 422);
-      assert.match(problem.type, /\/switch-off$/);
+      assert.match(problem.type, /#switch-off$/);
     }
     // 일반 인수인계는 열려 있어야 모드 헤더가 빠졌을 때 위 검사가 실패한다.
     assert.equal((await api("GET", `/v1/handoff?taskId=${taskId}`, undefined, ai)).status, 200);
