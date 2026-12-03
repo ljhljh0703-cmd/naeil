@@ -35,6 +35,10 @@ naeil API의 오류는 전부 한 가지 모양(`application/problem+json`, RFC 
 ## method-not-allowed
 405. 이 주소에서 쓸 수 없는 방법.
 
+## verification-conflict
+
+이미 받은 검사 실행 번호로 다른 내용이 들어왔다(409). 앞서 받은 기록을 유지한다. 재전송이라면 원래 내용과 같은 값을 보내고, 새 실행이라면 새 실행 번호를 쓴다.
+
 ## duplicate-import
 409. 같은 출처(`source` + `sourceRef`)의 할 일이 이미 있음. 깃허브 이슈를 두 번 가져올 때.
 

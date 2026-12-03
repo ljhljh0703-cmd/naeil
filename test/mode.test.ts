@@ -93,6 +93,34 @@ describe("클로드 코드 모드", () => {
     expect(handoff.json().text).toContain("끈 사이에 한 일");
   });
 
+  it("설정 명세와 서버가 키 종류에 따른 이유 입력 규칙을 지킨다", async () => {
+    const set = async (payload: { enabled: boolean; reason?: string }, headers = ai) => {
+      const result = await app.inject({
+        method: "PUT",
+        url: "/v1/settings/claude-mode",
+        headers,
+        payload,
+      });
+      expectSpec(result, "PUT", settingSpec);
+      return result;
+    };
+
+    for (const payload of [{ enabled: false }, { enabled: true, reason: "   " }]) {
+      const result = await set(payload);
+      expect(result.statusCode).toBe(422);
+      expect(result.json().type).toMatch(/#reason-required$/);
+    }
+
+    const off = await set({ enabled: false, reason: "작업 기록 확인" });
+    expect(off.statusCode).toBe(200);
+    expect(off.json()).toMatchObject({ enabled: false, reason: "작업 기록 확인" });
+    const multiline = await set({ enabled: true, reason: "첫째\n둘째" });
+    expect(multiline.statusCode).toBe(400);
+    const on = await set({ enabled: true }, human);
+    expect(on.statusCode).toBe(200);
+    expect(on.json()).toMatchObject({ enabled: true, reason: null });
+  });
+
   it("작가가 끈 스위치는 작가만 다시 켜고 AI가 끈 스위치는 AI도 다시 켬", async () => {
     const set = (name: string, enabled: boolean, headers: Record<string, string>) =>
       app.inject({

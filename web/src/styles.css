@@ -473,6 +473,7 @@ code {
 }
 
 .meta-text {
+  overflow-wrap: anywhere;
   color: var(--ink-3);
   font-size: var(--t-meta);
 }

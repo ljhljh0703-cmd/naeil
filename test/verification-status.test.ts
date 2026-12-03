@@ -61,6 +61,14 @@ it("현재 수정의 검사를 판정하고 스위치를 꺼도 새 기록과 �
     const fixed = await commit(a, ai);
     expectSpec(fixed, "PUT", "/v1/tasks/{taskId}/fix-commit");
     expect(fixed.json().fixedCommit).toBe(a);
+    const repeated = await commit(a.toUpperCase());
+    expectSpec(repeated, "PUT", "/v1/tasks/{taskId}/fix-commit");
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.json().fixedCommit).toBe(a);
+    expect(repeated.headers.etag).toBe(fixed.headers.etag);
+    expect(
+      store.listChanges({ entityId: id }).filter((row) => row.action === "fix-commit"),
+    ).toHaveLength(1);
     expect((await status()).json().verdict).toBe("unknown");
     expect((await report(a, "pass", "2026-12-04T02:00:00Z", "new-pass")).statusCode).toBe(200);
     expect((await report(a, "fail", "2026-12-04T01:00:00Z", "late-fail")).statusCode).toBe(200);

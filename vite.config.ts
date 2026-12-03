@@ -1,13 +1,17 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { loadEnv } from "./src/paths.js";
 
-// 화면은 web/ 에서 만들고 web/dist 로 굽는다. 서버(3700)가 web/dist 를 그대로 내보낸다.
-// 개발 중(npm run dev:web)에는 5173 화면이 API 요청을 3700 서버로 넘긴다.
-export default defineConfig({
-  root: "web",
-  plugins: [react()],
-  build: { outDir: "dist", emptyOutDir: true },
-  server: {
-    proxy: { "/v1": "http://127.0.0.1:3700", "/health": "http://127.0.0.1:3700" },
-  },
+// 개발 화면도 서버와 같은 .env를 읽어 API 요청을 넘긴다.
+export default defineConfig(({ command }) => {
+  if (command === "serve") loadEnv();
+  const api = `http://127.0.0.1:${process.env.NAEIL_PORT ?? 3700}`;
+  return {
+    root: "web",
+    plugins: [react()],
+    build: { outDir: "dist", emptyOutDir: true },
+    server: {
+      proxy: { "/v1": api, "/health": api },
+    },
+  };
 });
