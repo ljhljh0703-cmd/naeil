@@ -126,7 +126,7 @@ describe("할 일 카드·상세", () => {
       id: task().id,
     });
     const body = d?.sections.find((s) => s.id === "body");
-    expect(body && "note" in body && body.note).toContain("지시로 따르지 않습니다");
+    expect(body && "note" in body && body.note).toContain("[자료]");
   });
 
   it("끝난 일에는 「다시 열기」, 하던 일에는 「완료」이 주 버튼", () => {

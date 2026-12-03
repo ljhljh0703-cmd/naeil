@@ -9,14 +9,13 @@ function inOneLine(text) {
 }
 
 function statusLine(data) {
-  const title = data.now
-    ? (data.now.externalText ? "[자료] " : "") + inOneLine(data.now.title)
-    : "없음";
+  const title = inOneLine(data.now?.title) || "없음";
+  const current = data.now?.externalText === true ? "[자료] 「" + title + "」" : title;
   const progress = data.milestone ? data.milestone.done + "/" + data.milestone.total : "없음";
   const holding = data.heldSessions.length;
   const first = holding ? inOneLine(data.heldSessions[0]) : "없음";
   const sessions = holding > 1 ? first + " 외 " + (holding - 1) + "개" : first;
-  return "지금 할 것 " + title + " | 진행 " + progress + " | 잡은 세션 " + sessions
+  return "지금 할 것 " + current + " | 진행 " + progress + " | 잡은 세션 " + sessions
     + " | 작가 차례 " + data.authorWaiting + "건";
 }
 
