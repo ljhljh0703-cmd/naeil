@@ -173,7 +173,7 @@ describe("한 일 카드·상세", () => {
   it("누가·언제·무엇을, 대상 할 일 카드가 상세 안에 들어간다", () => {
     const c = cardOf(ctx(), { type: "change", id: "7" });
     expect(c?.title).toBe("「할 일 API 만들기」 상태 변경: 완료");
-    expect(c?.meta).toContain("claude · session-3");
+    expect(c?.meta).toContain("claude / session-3");
     const d = detailOf(ctx(), { type: "change", id: "7" });
     const target = d?.sections.find((s) => s.id === "target");
     expect(target && "items" in target && target.items[0]?.ref).toEqual({
