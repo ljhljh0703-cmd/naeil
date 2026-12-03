@@ -287,15 +287,15 @@ registerItemType<ApiTask>("task", {
   }),
   detail: (t, ctx) => {
     const actions: Action[] = [];
+    const ask = openDecisionOf(ctx, t.id);
     if (t.status === "todo") actions.push({ id: "start", label: "시작", tone: "primary" });
-    if (t.status !== "done")
+    if (t.status !== "done" && !ask?.doneCheck)
       actions.push({
         id: "done",
         label: "완료",
         tone: t.status === "doing" ? "primary" : "default",
       });
     if (t.status === "done") actions.push({ id: "reopen", label: "다시 열기" });
-    const ask = openDecisionOf(ctx, t.id);
     if (t.blockedReason === "my_decision" && !ask) actions.push({ id: "decided", label: "정했음" });
     else if (t.status !== "done" && t.blockedReason !== "my_decision")
       actions.push({ id: "need-decision", label: "내가 정할 게 있음" });

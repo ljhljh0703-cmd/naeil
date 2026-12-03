@@ -73,6 +73,7 @@ export type Decision = {
   note: string | null;
   answeredBy: string | null;
   answeredAt: string | null;
+  doneCheck?: boolean;
 };
 
 export type Setting = {
