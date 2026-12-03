@@ -441,6 +441,7 @@ paths:
       operationId: trashTask
       x-naeil-who: [human, ai]
       summary: 할 일 휴지통으로
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -504,6 +505,7 @@ paths:
       operationId: unblockTask
       x-naeil-who: [human, ai]
       summary: 멈춤 풀기
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -716,6 +718,7 @@ paths:
       operationId: releaseTask
       x-naeil-who: [human, ai]
       summary: 잡은 할 일을 놓는다 (M2-2). 잡기가 없으면 아무것도 안 함(다시 보내도 같음). AI 는 자기 번호로만, 사람은 누구 것이든
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -735,6 +738,7 @@ paths:
       operationId: reviveTask
       x-naeil-who: [human, ai]
       summary: 복원 (휴지통에서 꺼내거나, 끝난 일을 다시 할 일로)
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"

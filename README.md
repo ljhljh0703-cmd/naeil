@@ -69,7 +69,7 @@ M0, M1 은 마일스톤(계획 묶음) 번호이고, 0.1.0 같은 버전 번호�
 
 ## 처음 한 번
 
-운영 작업판과 같은 컴퓨터에서 시험하려면 별도 복제본과 운영 환경 변수가 없는 터미널을 사용하세요. 예시의 포트 3710과 별도 자료 경로를 유지합니다.
+운영 작업판과 같은 컴퓨터에서 시험할 때는 별도 복제본과 운영 환경 변수가 없는 터미널을 사용함. 예시의 포트 3710과 별도 자료 경로를 유지함.
 
 ```bash
 cd naeil
@@ -78,9 +78,9 @@ cp .env.example .env          # PowerShell에서는 Copy-Item .env.example .env
 npm run key -- new author     # 화면용 API 키. 한 번만 보이니 바로 복사
 ```
 
-예시의 자료 파일은 `NAEIL_DB=../naeil-local/naeil.db`입니다. 포트와 자료 경로를 지정하지 않으면 서버는 포트 3700과 기본 자료 경로를 쓰며, 윈도우의 기본 파일은 `%LOCALAPPDATA%\naeil\naeil.db`입니다.
+예시의 자료 파일은 `NAEIL_DB=../naeil-local/naeil.db`. 포트와 자료 경로를 지정하지 않으면 서버는 포트 3700과 기본 자료 경로를 사용함. 윈도우의 기본 파일은 `%LOCALAPPDATA%\naeil\naeil.db`.
 
-`npm ci`가 성공했다면 설치 스크립트 경고 두 줄은 넘어가도 됩니다.
+npm 11.20.0에서 `allowScripts`에 등록되지 않은 `better-sqlite3`와 `esbuild`의 설치 스크립트 경고 두 건이 나옴. `npm ci`가 성공한 임시 복제본에서 두 모듈이 동작했으므로 이 두 경고는 넘어가도 됨.
 
 ## 켜기
 ```bash
@@ -101,13 +101,13 @@ npm start                     # 예시 설정으로 켜면 http://127.0.0.1:3710
 | `npm run key -- list` | 목록 (키 원문은 다시 못 봄) |
 
 - 서버에는 키 원문 대신 잠근 값(해시)만 남는다
-- MCP 연결 설정은 AI 키를 `NAEIL_API_KEY`에 넣습니다. API를 직접 부르는 세션은 요청 머리말에 `Authorization: Bearer <키>`와 `X-Naeil-Session: session-3`을 붙입니다
+- MCP 연결 설정에는 AI 키를 `NAEIL_API_KEY`에 넣음. API를 직접 부르는 세션은 요청 머리말에 `Authorization: Bearer <키>`와 `X-Naeil-Session: session-3`을 붙임
 - 서버가 API 키를 확인해 변경 기록에 작성자를 남긴다
 
 ## API 한눈에
 전체는 `docs/api/openapi.yaml`. 오류는 전부 한 가지 모양(`application/problem+json`), 종류는 `docs/errors.md`.
 
-요청 본문은 JSON으로 보냅니다. 프로젝트 ID는 `GET /v1/projects`에서, 할 일 ID는 `GET /v1/tasks`에서 확인합니다.
+요청 본문은 JSON으로 보냄. 프로젝트 ID는 `GET /v1/projects`에서, 할 일 ID는 `GET /v1/tasks`에서 확인함.
 
 **할 일 만들기** `POST /v1/tasks`
 
@@ -115,7 +115,7 @@ npm start                     # 예시 설정으로 켜면 http://127.0.0.1:3710
 {"projectId":"<프로젝트 ID>","title":"배포 안내 확인","externalText":true}
 ```
 
-바깥에서 받은 할 일은 `externalText: true`로 만듭니다. 요청을 재시도할 때는 8자 이상 64자 이하의 `Idempotency-Key`에 처음과 같은 값을 보냅니다.
+바깥에서 받은 할 일은 `externalText: true`로 만듦. 다시 요청할 때는 8자 이상 64자 이하의 `Idempotency-Key`에 처음과 같은 값을 보냄.
 
 **검사 결과 보내기** `POST /v1/tasks/{taskId}/verification`
 
@@ -130,7 +130,7 @@ npm start                     # 예시 설정으로 켜면 http://127.0.0.1:3710
 }
 ```
 
-CI 키로 보내고 `issueUrl`에는 할 일에 연결된 주소를 넣습니다. 같은 실행 번호로 같은 내용을 보내면 기존 기록을 돌려줍니다. 화면에서 수정 커밋을 적으려면 운영 이슈를 연결한 할 일 상세 아래쪽, **운영 이슈** 바로 아래의 **검증 기록**에서 **수정 커밋** 값을 저장합니다.
+CI 키로 보내고 `issueUrl`에는 할 일에 연결된 주소를 넣음. 같은 실행 번호로 같은 내용을 보내면 기존 기록을 돌려줌. 화면에서는 할 일 상세 아래쪽에서 **운영 이슈** 바로 아래의 **검증 기록**에서 **수정 커밋**을 저장함.
 
 **설정 끄기** `PUT /v1/settings/verification`
 
@@ -138,7 +138,7 @@ CI 키로 보내고 `issueUrl`에는 할 일에 연결된 주소를 넣습니다
 {"enabled":false,"reason":"검사 기록을 확인하는 동안 잠시 끕니다"}
 ```
 
-AI 키로 설정을 켜거나 끌 때는 `reason`에 공백이 아닌 이유 한 줄을 넣습니다. 작가 키에서는 생략할 수 있습니다.
+AI 키로 설정을 켜거나 끌 때는 `reason`에 공백이 아닌 이유 한 줄을 넣음. 작가 키에서는 생략할 수 있음.
 
 | 주소 | 하는 일 |
 |---|---|

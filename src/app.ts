@@ -60,8 +60,21 @@ const addFormats = formatsModule.default;
 
 export const TAGLINE = "내 일은 naeil에서";
 
-const HOLD_PATH = "/v1/tasks/{taskId}/hold";
-const HOLD_URL = toFastifyPath(HOLD_PATH);
+const TASK_PATH = "/v1/tasks/{taskId}";
+const HOLD_PATH = `${TASK_PATH}/hold`;
+const BLOCK_PATH = `${TASK_PATH}/block`;
+const REVIVE_PATH = `${TASK_PATH}/revive`;
+const EMPTY_JSON_ROUTES = new Set(
+  (
+    [
+      ["POST", HOLD_PATH],
+      ["DELETE", HOLD_PATH],
+      ["DELETE", BLOCK_PATH],
+      ["POST", REVIVE_PATH],
+      ["DELETE", TASK_PATH],
+    ] as const
+  ).map(([method, path]) => `${method} ${toFastifyPath(path)}`),
+);
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -154,12 +167,12 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
   });
-  // 잡기는 본문이 없다. 빈 JSON 요청만 허용하고 나머지는 기본 JSON 검사에 맡긴다.
+  // 본문을 쓰지 않는 할 일 동작의 빈 JSON 요청만 예외로 받는다.
   const parseJson = app.getDefaultJsonParser("error", "error");
   app.removeContentTypeParser("application/json");
   app.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, done) => {
     const text = body.toString();
-    if (!text && req.method === "POST" && req.routeOptions.url === HOLD_URL) {
+    if (!text && EMPTY_JSON_ROUTES.has(`${req.method} ${req.routeOptions.url}`)) {
       return done(null, undefined);
     }
     parseJson(req, text, done);
@@ -476,7 +489,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return sendTask(req, reply, taskId);
   });
 
-  route("DELETE", "/v1/tasks/{taskId}", async (req, reply) => {
+  route("DELETE", TASK_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).trash(req.who, taskId);
     return reply.code(204).send();
@@ -518,7 +531,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return sendTask(req, reply, taskId);
   });
 
-  route("DELETE", "/v1/tasks/{taskId}/block", async (req, reply) => {
+  route("DELETE", BLOCK_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).unblock(req.who, taskId);
     return sendTask(req, reply, taskId);
@@ -537,7 +550,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return reply.code(204).send();
   });
 
-  route("POST", "/v1/tasks/{taskId}/revive", async (req, reply) => {
+  route("POST", REVIVE_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).revive(req.who, taskId);
     return sendTask(req, reply, taskId);
