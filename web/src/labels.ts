@@ -49,4 +49,4 @@ export const dayOf = (iso: string) => dayFmt.format(new Date(iso));
 export const dLabel = (n: number) => (n === 0 ? "오늘 마감" : n > 0 ? `D-${n}` : `${-n}일 지남`);
 
 export const whoOf = (actor: string, session: string | null) =>
-  session ? `${actor} · ${session}` : actor;
+  session ? `${actor} / ${session}` : actor;

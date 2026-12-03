@@ -258,10 +258,12 @@ export const markOf = (t: ApiTask): Mark =>
         ? "doing"
         : "todo";
 
+const MATERIAL_CHIP: Chip = { label: "[자료]", tone: "neutral" };
+
 // 골라야 해요는 물음표 모양으로 표시한다.
 export function taskChips(t: ApiTask, ctx: Ctx): Chip[] {
   const chips: Chip[] = [];
-  if (t.externalText) chips.push({ label: "[자료]", tone: "neutral" });
+  if (t.externalText) chips.push(MATERIAL_CHIP);
   if (t.blockedReason && t.blockedReason !== "my_decision")
     chips.push({ label: BLOCKED[t.blockedReason], tone: "warn" });
   if (t.status !== "done" && t.priority === "high")
@@ -528,6 +530,10 @@ registerItemType<Change>("change", {
     ref: { type: "change", id: String(c.id) },
     title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
     tag: changeTag(c, ctx),
+    chips:
+      c.entity === "task" && ctx.tasks.some((t) => t.id === c.entityId && t.externalText)
+        ? [MATERIAL_CHIP]
+        : undefined,
     meta: `${timeOf(c.at)} / ${whoOf(c.actor, c.session)}`,
   }),
   detail: (c, ctx) => {

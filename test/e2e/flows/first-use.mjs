@@ -82,6 +82,12 @@ export async function run({ api, base, ok, out, page, until }) {
       );
       await p.goto(base);
       await now(p).getByRole("link", { name: externalTitle }).waitFor();
+      const recent = p.getByRole("region", { name: "방금 한 일" });
+      const recentMaterial = recent.getByRole("listitem").filter({ hasText: externalTitle });
+      ok(
+        await recentMaterial.getByText("[자료]", { exact: true }).isVisible(),
+        `${view} 최근 변경 기록에도 자료 표시`,
+      );
       await p.getByRole("button", { name: /할 일 전체 .* 펼치기/ }).click();
       const list = p.locator(".all-list");
       const material = list.getByRole("listitem").filter({ hasText: externalTitle });
