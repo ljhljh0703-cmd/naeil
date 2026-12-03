@@ -1293,7 +1293,7 @@ components:
         question: { type: string }
         options: { type: array, items: { type: string } }
         recommended: { type: [string, "null"] }
-        basis: { type: [string, "null"], description: 근거 (문서 경로, 주소 등) }
+        basis: { type: [string, "null"], description: "근거 (문서 경로, 주소 등)" }
         askedBy: { type: string }
         askedAt: { type: string, format: date-time }
         answer: { type: [string, "null"], description: 고른 답. 아직이면 null }
