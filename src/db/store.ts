@@ -10,11 +10,12 @@ import {
   RuleViolation,
   VersionMismatch,
 } from "../errors.js";
-import type { VerificationInput, VerificationRun } from "../verification.js";
-
-const VERIFICATION_FIELDS = `issue_url AS issueUrl, execution_id AS executionId,
-  commit_sha AS "commit", result, finished_at AS finishedAt, evidence_url AS evidenceUrl,
-  recorded_by AS recordedBy, recorded_at AS recordedAt`;
+import {
+  listVerificationRuns,
+  receiveVerification,
+  type VerificationInput,
+  type VerificationRun,
+} from "../verification.js";
 
 export const STATUSES = ["todo", "doing", "done"] as const;
 export const BLOCKED_REASONS = ["my_decision", "ai_working", "external", "tech"] as const;
@@ -867,58 +868,29 @@ export class Store {
 
   recordVerification(who: Who, id: string, run: VerificationInput): VerificationRun {
     const { actor, kind } = norm(who);
-    if (kind !== "ci") throw new Forbidden("자동 검사 API 키로만 실행 결과를 남길 수 있어요");
-    return this.db.transaction(() => {
-      const task = this.mustTask(id);
-      if (task.ops_issue_url !== run.issueUrl) {
-        throw new RuleViolation("ops-issue-changed", "현재 연결된 운영 이슈와 원문 주소가 달라요");
-      }
-      const scope = [this.workspace, id, run.issueUrl, run.executionId];
-      const inserted = this.db
-        .prepare(`INSERT INTO verification_runs
-          (workspace_id, task_id, issue_url, execution_id, commit_sha, result, finished_at, evidence_url, recorded_by, recorded_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING ${VERIFICATION_FIELDS}`)
-        .get(
-          ...scope,
-          run.commit,
-          run.result,
-          run.finishedAt,
-          run.evidenceUrl,
-          actor,
-          this.now(),
-        ) as VerificationRun | undefined;
-      if (inserted) {
-        this.log(who, "task", id, "verification-recorded", {
-          commit: run.commit,
-          executionId: run.executionId,
-          result: run.result,
-        });
-        return inserted;
-      }
-      const previous = this.db
-        .prepare(`SELECT ${VERIFICATION_FIELDS} FROM verification_runs
-          WHERE workspace_id = ? AND task_id = ? AND issue_url = ? AND execution_id = ?`)
-        .get(...scope) as VerificationRun | undefined;
-      if (
-        previous?.commit === run.commit &&
-        previous.result === run.result &&
-        previous.finishedAt === run.finishedAt &&
-        previous.evidenceUrl === run.evidenceUrl
-      ) {
-        return previous;
-      }
-      throw new Duplicate("같은 실행 번호로 이미 다른 검사 결과를 받았어요");
-    })();
+    return receiveVerification(
+      this.db,
+      {
+        workspace: this.workspace,
+        taskId: id,
+        actor,
+        kind,
+        issueUrl: () => this.mustTask(id).ops_issue_url ?? null,
+        now: () => this.now(),
+        log: ({ commit, executionId, result }) =>
+          this.log(who, "task", id, "verification-recorded", { commit, executionId, result }),
+      },
+      run,
+    );
   }
 
   listVerificationRuns(id: string): VerificationRun[] {
-    const task = this.mustTask(id);
-    if (!task.ops_issue_url) return [];
-    return this.db
-      .prepare(`SELECT ${VERIFICATION_FIELDS} FROM verification_runs
-        WHERE workspace_id = ? AND task_id = ? AND issue_url = ?
-        ORDER BY finished_at DESC, execution_id DESC LIMIT 50`)
-      .all(this.workspace, id, task.ops_issue_url) as VerificationRun[];
+    return listVerificationRuns(
+      this.db,
+      this.workspace,
+      id,
+      this.mustTask(id).ops_issue_url ?? null,
+    );
   }
 
   block(who: Who, id: string, reason: BlockedReason, heldBy?: string, note?: string): void {

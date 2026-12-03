@@ -1,5 +1,10 @@
-import type { Store, Who } from "./db/store.js";
-import { BadInput } from "./errors.js";
+import type Database from "better-sqlite3";
+import type { ActorKind } from "./db/store.js";
+import { BadInput, Duplicate, Forbidden, RuleViolation } from "./errors.js";
+
+const FIELDS = `issue_url AS issueUrl, execution_id AS executionId,
+  commit_sha AS "commit", result, finished_at AS finishedAt, evidence_url AS evidenceUrl,
+  recorded_by AS recordedBy, recorded_at AS recordedAt`;
 
 export type VerificationInput = {
   issueUrl: string;
@@ -25,20 +30,80 @@ function address(input: string): string {
   return url.href;
 }
 
-// naeil이 실행 결과 원본을 받는 경계. 수신 위치를 바꿀 때 이 호출을 맞춘다.
+type Receipt = {
+  workspace: string;
+  taskId: string;
+  actor: string;
+  kind: ActorKind | null;
+  issueUrl: () => string | null;
+  now: () => string;
+  log: (run: VerificationRun) => void;
+};
+
+// 실행 결과 수신 경계. 주소 확인, 저장과 재전송 판정은 여기서 맡는다.
 export function receiveVerification(
-  store: Store,
-  who: Who,
-  taskId: string,
+  db: Database.Database,
+  context: Receipt,
   input: VerificationInput,
-) {
+): VerificationRun {
+  if (context.kind !== "ci") throw new Forbidden("자동 검사 API 키로만 실행 결과를 남길 수 있어요");
   const finished = new Date(input.finishedAt);
   if (Number.isNaN(finished.getTime())) throw new BadInput("검사가 끝난 시각을 확인해 주세요");
-  return store.recordVerification(who, taskId, {
+  const run = {
     ...input,
     issueUrl: address(input.issueUrl),
     evidenceUrl: address(input.evidenceUrl),
     commit: input.commit.toLowerCase(),
     finishedAt: finished.toISOString(),
-  });
+  };
+  return db.transaction(() => {
+    if (context.issueUrl() !== run.issueUrl) {
+      throw new RuleViolation("ops-issue-changed", "현재 연결된 운영 이슈와 원문 주소가 달라요");
+    }
+    const scope = [context.workspace, context.taskId, run.issueUrl, run.executionId];
+    const inserted = db
+      .prepare(`INSERT INTO verification_runs
+        (workspace_id, task_id, issue_url, execution_id, commit_sha, result, finished_at, evidence_url, recorded_by, recorded_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING ${FIELDS}`)
+      .get(
+        ...scope,
+        run.commit,
+        run.result,
+        run.finishedAt,
+        run.evidenceUrl,
+        context.actor,
+        context.now(),
+      ) as VerificationRun | undefined;
+    if (inserted) {
+      context.log(inserted);
+      return inserted;
+    }
+    const previous = db
+      .prepare(`SELECT ${FIELDS} FROM verification_runs
+        WHERE workspace_id = ? AND task_id = ? AND issue_url = ? AND execution_id = ?`)
+      .get(...scope) as VerificationRun | undefined;
+    if (
+      previous?.commit === run.commit &&
+      previous.result === run.result &&
+      previous.finishedAt === run.finishedAt &&
+      previous.evidenceUrl === run.evidenceUrl
+    ) {
+      return previous;
+    }
+    throw new Duplicate("같은 실행 번호로 이미 다른 검사 결과를 받았어요");
+  })();
+}
+
+export function listVerificationRuns(
+  db: Database.Database,
+  workspace: string,
+  taskId: string,
+  issueUrl: string | null,
+): VerificationRun[] {
+  if (!issueUrl) return [];
+  return db
+    .prepare(`SELECT ${FIELDS} FROM verification_runs
+      WHERE workspace_id = ? AND task_id = ? AND issue_url = ?
+      ORDER BY finished_at DESC, execution_id DESC LIMIT 50`)
+    .all(workspace, taskId, issueUrl) as VerificationRun[];
 }
