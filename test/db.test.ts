@@ -32,8 +32,10 @@ describe("표 구조 변경", () => {
       "013_project_tags",
       "014_project_category",
       "015_setting_changes",
+      "016_ops_issue",
     ]);
     expect(migrateUp(db)).toEqual([]); // 두 번 돌려도 그대로
+    expect(migrateDownOne(db)).toBe("016_ops_issue");
     expect(migrateDownOne(db)).toBe("015_setting_changes");
     expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
@@ -70,6 +72,7 @@ describe("표 구조 변경", () => {
       "013_project_tags",
       "014_project_category",
       "015_setting_changes",
+      "016_ops_issue",
     ]);
   });
 
@@ -185,6 +188,7 @@ describe("예시 데이터", () => {
 describe("프로젝트·마일스톤 판 번호", () => {
   it("003은 기존 행과 연결을 보존하며 올리고 되돌리고 다시 올린다", () => {
     const db = freshDb();
+    expect(migrateDownOne(db)).toBe("016_ops_issue");
     expect(migrateDownOne(db)).toBe("015_setting_changes");
     expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
@@ -241,7 +245,9 @@ describe("프로젝트·마일스톤 판 번호", () => {
       "013_project_tags",
       "014_project_category",
       "015_setting_changes",
+      "016_ops_issue",
     ]);
+    expect(migrateDownOne(db)).toBe("016_ops_issue");
     expect(migrateDownOne(db)).toBe("015_setting_changes");
     expect(migrateDownOne(db)).toBe("014_project_category");
     expect(migrateDownOne(db)).toBe("013_project_tags");
@@ -278,6 +284,7 @@ describe("프로젝트·마일스톤 판 번호", () => {
       "013_project_tags",
       "014_project_category",
       "015_setting_changes",
+      "016_ops_issue",
     ]);
     expect(store.getProject(p)?.version).toBe(1);
     expect(store.getMilestone(m)?.version).toBe(1);
@@ -292,6 +299,7 @@ describe("프로젝트·마일스톤 판 번호", () => {
       hold_expires_at: null,
       priority: "normal",
       seq: 1,
+      ops_issue_url: null,
     });
     expect(db.pragma("foreign_key_check")).toEqual([]);
   });

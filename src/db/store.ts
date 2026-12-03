@@ -107,6 +107,7 @@ export type Task = {
   priority?: Priority;
   // 프로젝트 안 번호 (013)
   seq?: number | null;
+  ops_issue_url?: string | null;
 };
 
 export type Decision = {
@@ -792,11 +793,11 @@ export class Store {
       }
     }
     // 사람 확인 대기 (M2-1, 작가 2026-11-25 「AI로 지시해서 끝내고, 실제 문제는 없는지 직접 검증한다」):
-    // AI 가 외부 입력(깃허브, vault, 운영 이슈 등) 할 일을 완료로 바꾸면 끝내지 않고 작가에게 확인을 묻는다
+    // 바깥 글이나 운영 이슈와 연결된 일의 AI 완료 보고는 작가에게 확인을 요청한다.
     if (
       patch.status === "done" &&
       before.status !== "done" &&
-      before.external_text === 1 &&
+      (before.external_text === 1 || before.ops_issue_url) &&
       norm(who).kind === "ai"
     ) {
       const open = this.openDecision(id);
@@ -835,6 +836,28 @@ export class Store {
 
   setStatus(who: Who, id: string, status: Status): void {
     this.updateTask(who, id, { status });
+  }
+
+  setOpsIssue(who: Who, id: string, input: string | null): void {
+    if (norm(who).kind !== "human") throw new Forbidden("운영 이슈 연결은 작가만 바꿀 수 있어요");
+    let address: string | null = null;
+    if (input !== null) {
+      try {
+        const url = new URL(input.trim());
+        if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
+          address = url.href;
+        }
+      } catch {
+        // 주소 형식과 프로토콜 오류를 같은 입력 칸에서 안내한다.
+      }
+      if (!address) throw new BadInput("http 또는 https로 시작하는 원문 주소를 입력해 주세요");
+    }
+    this.db.transaction(() => {
+      const task = this.mustTask(id);
+      if ((task.ops_issue_url ?? null) === address) return;
+      this.bump(id, undefined, "ops_issue_url = ?", [address]);
+      this.log(who, "task", id, "update", { ops_issue_url: address });
+    })();
   }
 
   block(who: Who, id: string, reason: BlockedReason, heldBy?: string, note?: string): void {

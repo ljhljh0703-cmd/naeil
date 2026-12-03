@@ -50,6 +50,7 @@ export type ApiTask = Task & {
   deletedAt: string | null;
   owner?: "author" | "ai";
   sourceUrl?: string | null;
+  opsIssueUrl?: string | null;
   progressNote?: string | null;
   priority?: "high" | "normal" | "low";
   // 프로젝트 안 번호 (0.9.0)
@@ -278,6 +279,8 @@ export const api = {
     call<ApiTask>("PATCH", `/v1/tasks/${id}`, { priority }),
   setProgress: (id: string, progressNote: string | null) =>
     call<ApiTask>("PATCH", `/v1/tasks/${id}`, { progressNote }),
+  setOpsIssue: (id: string, url: string | null) =>
+    call<ApiTask>("PUT", `/v1/tasks/${id}/ops-issue`, { url }),
   handoff: (scope: { taskId?: string; milestoneId?: string; projectId?: string }) => {
     const [k, v] = Object.entries(scope)[0] ?? [];
     return call<{ title: string; text: string }>("GET", `/v1/handoff?${k}=${v}`);

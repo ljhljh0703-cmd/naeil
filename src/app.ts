@@ -467,6 +467,13 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return reply.code(204).send();
   });
 
+  route("PUT", "/v1/tasks/{taskId}/ops-issue", async (req, reply) => {
+    const { taskId } = req.params as { taskId: string };
+    const { url } = req.body as { url: string | null };
+    storeFor(req).setOpsIssue(req.who, taskId, url);
+    return sendTask(req, reply, taskId);
+  });
+
   route("PUT", "/v1/tasks/{taskId}/block", async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     const b = req.body as { reason: BlockedReason; heldBy?: string; note?: string };

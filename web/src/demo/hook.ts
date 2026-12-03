@@ -61,6 +61,7 @@ type Body = {
   skipped: string[];
   projectId: string;
   title: string;
+  url: string | null;
   milestoneId?: string;
 };
 
@@ -156,6 +157,14 @@ const routes: [string, RegExp, Handler][] = [
     },
   ],
   ["DELETE", /^\/v1\/tasks\/([^/]+)$/, (s, id) => void s.trash(me, id)],
+  [
+    "PUT",
+    /^\/v1\/tasks\/([^/]+)\/ops-issue$/,
+    (s, id, _q, b) => {
+      s.setOpsIssue(me, id, b.url);
+      return toTask(must(s.getTask(id)));
+    },
+  ],
   [
     "PUT",
     /^\/v1\/tasks\/([^/]+)\/block$/,

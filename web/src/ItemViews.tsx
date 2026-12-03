@@ -246,6 +246,10 @@ function SectionView({
           {s.actions.map((a) =>
             a.control ? (
               <ControlView key={a.id} action={a} onChange={(v) => onAction(itemRef, a, v)} />
+            ) : a.href ? (
+              <a key={a.id} href={a.href} target="_blank" rel="noopener noreferrer">
+                {a.label}
+              </a>
             ) : (
               <button
                 key={a.id}

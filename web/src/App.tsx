@@ -314,6 +314,8 @@ export function App() {
       "need-decision": () => api.block(id, "my_decision"),
       "answer-text": () => api.answer(id, value ?? ""),
       progress: () => api.setProgress(id, value?.trim() ? value : null),
+      "ops-issue": () => api.setOpsIssue(id, value ?? ""),
+      "unlink-ops-issue": () => api.setOpsIssue(id, null),
       trash: async () => {
         await api.trash(id);
         if (open.ref && refKey(open.ref) === refKey(ref)) closeItem();
