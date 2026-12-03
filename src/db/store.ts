@@ -4,6 +4,7 @@ import type Database from "better-sqlite3";
 import {
   BadInput,
   Duplicate,
+  Forbidden,
   HoldConflict,
   NotFound,
   RuleViolation,
@@ -1402,7 +1403,7 @@ export class Store {
     return this.listSettings().find((s) => s.name === name)?.enabled ?? true;
   }
 
-  // 작가와 AI 모두 바꿀 수 있다 (작가 결정 2026-11-13 「AI도 바꿀 수 있게」). AI 는 이유 한 줄이 필수
+  // 작가가 끈 설정은 AI가 변경하거나 끈 사람을 덮어쓸 수 없다.
   setSetting(who: Who, name: string, enabled: boolean, reason?: string | null): Setting {
     if (!Object.hasOwn(SWITCHES, name)) throw new NotFound(`없는 기능 설정: ${name}`);
     const { actor, kind } = norm(who);
@@ -1411,14 +1412,25 @@ export class Store {
       throw new RuleViolation("reason-required", "AI 가 기능 설정을 바꿀 때는 이유 한 줄이 필요");
     }
     this.db.transaction(() => {
-      this.db
+      const write = this.db
         .prepare(
           `INSERT INTO settings (workspace_id, name, enabled, reason, changed_by, changed_kind, changed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (workspace_id, name) DO UPDATE SET enabled = excluded.enabled, reason = excluded.reason,
-           changed_by = excluded.changed_by, changed_kind = excluded.changed_kind, changed_at = excluded.changed_at`,
+           changed_by = excluded.changed_by, changed_kind = excluded.changed_kind, changed_at = excluded.changed_at
+         WHERE ? = 0 OR settings.enabled = 1 OR settings.changed_kind IS NOT 'human'`,
         )
-        .run(this.workspace, name, enabled ? 1 : 0, why, actor, kind, this.now());
+        .run(
+          this.workspace,
+          name,
+          enabled ? 1 : 0,
+          why,
+          actor,
+          kind,
+          this.now(),
+          Number(kind === "ai"),
+        );
+      if (write.changes === 0) throw new Forbidden("작가가 끈 기능은 작가만 다시 켤 수 있어요");
       this.log(who, "setting", name, "update", {
         label: SWITCHES[name as SwitchName],
         enabled,

@@ -93,6 +93,41 @@ describe("클로드 코드 모드", () => {
     expect(handoff.json().text).toContain("끈 사이에 한 일");
   });
 
+  it("작가가 끈 스위치는 작가만 다시 켜고 AI가 끈 스위치는 AI도 다시 켬", async () => {
+    const set = (name: string, enabled: boolean, headers: Record<string, string>) =>
+      app.inject({
+        method: "PUT",
+        url: `/v1/settings/${name}`,
+        headers,
+        payload: { enabled, reason: "스위치 권한 확인" },
+      });
+
+    for (const name of ["claude-mode", "handoff"] as const) {
+      const off = await set(name, false, human);
+      expectSpec(off, "PUT", settingSpec);
+      expect(off.json()).toMatchObject({ enabled: false, changedKind: "human" });
+
+      for (const enabled of [true, false]) {
+        const refused = await set(name, enabled, ai);
+        expectSpec(refused, "PUT", settingSpec);
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json().detail).toBe("작가가 끈 기능은 작가만 다시 켤 수 있어요");
+      }
+      expect(store.listSettings().find((s) => s.name === name)).toEqual(off.json());
+      expect(store.listChanges({ entity: "setting", entityId: name, limit: 10 })).toHaveLength(1);
+
+      expect((await set(name, true, human)).json()).toMatchObject({ enabled: true });
+      expect((await set(name, false, ai)).json()).toMatchObject({
+        enabled: false,
+        changedKind: "ai",
+      });
+      expect((await set(name, true, ai)).json()).toMatchObject({
+        enabled: true,
+        changedKind: "ai",
+      });
+    }
+  });
+
   it("기술 문제와 진행 메모를 같이 저장하며 외부 작업의 작가 확인 경계를 지킴", async () => {
     const block = (id: string | undefined, note: string) =>
       app.inject({

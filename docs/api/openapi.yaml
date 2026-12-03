@@ -962,6 +962,7 @@ paths:
       operationId: setSetting
       x-naeil-who: [human, ai]
       summary: 기능 설정 켜고 끄기. 화면만 숨기고 경계 규칙은 늘 적용. AI 는 이유 한 줄 필수
+      description: 작가가 끈 설정은 작가만 다시 켤 수 있다. AI가 끈 설정은 AI도 다시 켤 수 있다.
       requestBody:
         required: true
         content:
