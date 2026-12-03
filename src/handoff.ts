@@ -159,6 +159,7 @@ const ACTION: Record<string, string> = {
   ask: "결정 요청",
   decide: "결정",
   "verification-recorded": "검사 실행 기록",
+  "fix-commit": "수정 커밋 변경",
 };
 function changeText(c: ChangeRow, task?: Task) {
   const d = c.details ? (JSON.parse(c.details) as Record<string, unknown>) : {};

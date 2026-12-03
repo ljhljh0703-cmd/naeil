@@ -35,6 +35,7 @@ export type Section =
   | { id: string; kind: "body"; title?: string; text: string | null; note?: string }
   | { id: string; kind: "timeline"; title?: string; events: Event[] }
   | { id: string; kind: "list"; title?: string; items: CardModel[] }
+  | { id: string; kind: "verification"; title: string; revision: string; commit: Action }
   | { id: string; kind: "actions"; title?: string; actions: Action[] };
 
 export type CardModel = {
@@ -69,6 +70,7 @@ export type Ctx = {
   decisions?: Decision[];
   // 인수인계 문서 기능. 끄면 이어하기 버튼과 「어디까지 했나」 칸이 숨음 (기록은 계속 받음)
   handoffOn?: boolean;
+  verificationOn?: boolean;
 };
 
 export const openDecisionOf = (ctx: Ctx, taskId: string) =>
@@ -121,6 +123,7 @@ export function detailOf(ctx: Ctx, ref: ItemRef): DetailModel | null {
       if (s.kind === "body") return !!s.text;
       if (s.kind === "timeline") return s.events.length > 0;
       if (s.kind === "list") return s.items.length > 0;
+      if (s.kind === "verification") return true;
       return s.actions.length > 0;
     });
   return { ...d, ref, kindLabel: def.label, sections };
@@ -403,6 +406,21 @@ registerItemType<ApiTask>("task", {
               : []),
           ],
         },
+        ...(ctx.verificationOn !== false && t.opsIssueUrl
+          ? [
+              {
+                id: "verification",
+                kind: "verification" as const,
+                title: "검증 기록",
+                revision: `${t.id}/${t.updatedAt}/${ctx.changes[0]?.id ?? ""}`,
+                commit: {
+                  id: "fix-commit",
+                  label: "수정 커밋",
+                  control: { kind: "text" as const, value: t.fixedCommit ?? "", maxLength: 64 },
+                },
+              },
+            ]
+          : []),
         {
           id: "body",
           kind: "body",

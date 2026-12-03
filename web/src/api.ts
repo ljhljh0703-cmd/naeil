@@ -1,5 +1,7 @@
 // 화면 → 서버. 화면은 「author」 API 키로 부른다.
 
+import type { SwitchName } from "../../src/db/store.js";
+import type { VerificationStatus } from "../../src/verification.js";
 import { demoCall, isDemo } from "./demo-hook.js";
 import { newKey } from "./ids.js";
 import type { BlockedReason, Status, Task } from "./today.js";
@@ -51,6 +53,7 @@ export type ApiTask = Task & {
   owner?: "author" | "ai";
   sourceUrl?: string | null;
   opsIssueUrl?: string | null;
+  fixedCommit?: string | null;
   progressNote?: string | null;
   priority?: "high" | "normal" | "low";
   // 프로젝트 안 번호 (0.9.0)
@@ -73,7 +76,7 @@ export type Decision = {
 };
 
 export type Setting = {
-  name: "handoff" | "claude-mode";
+  name: SwitchName;
   label: string;
   enabled: boolean;
   reason: string | null;
@@ -281,6 +284,10 @@ export const api = {
     call<ApiTask>("PATCH", `/v1/tasks/${id}`, { progressNote }),
   setOpsIssue: (id: string, url: string | null) =>
     call<ApiTask>("PUT", `/v1/tasks/${id}/ops-issue`, { url }),
+  setFixCommit: (id: string, commit: string) =>
+    call<ApiTask>("PUT", `/v1/tasks/${id}/fix-commit`, { commit }),
+  verificationStatus: (id: string) =>
+    call<VerificationStatus>("GET", `/v1/tasks/${id}/verification-status`),
   handoff: (scope: { taskId?: string; milestoneId?: string; projectId?: string }) => {
     const [k, v] = Object.entries(scope)[0] ?? [];
     return call<{ title: string; text: string }>("GET", `/v1/handoff?${k}=${v}`);

@@ -12,6 +12,20 @@ export type VerificationInput = {
 
 export type VerificationRun = VerificationInput & { recordedBy: string; recordedAt: string };
 
+export type VerificationStatus = {
+  fixedCommit: string | null;
+  verdict: VerificationInput["result"] | "stale" | "unknown";
+  author: "waiting" | "confirmed" | "changes-requested";
+  run: VerificationRun | null;
+};
+
+export function normalizeCommit(commit: string): string {
+  if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/i.test(commit)) {
+    throw new BadInput("전체 커밋 번호를 입력해 주세요");
+  }
+  return commit.toLowerCase();
+}
+
 function address(input: string): string {
   let url: URL;
   try {
@@ -38,7 +52,7 @@ export function receiveVerification(
     ...input,
     issueUrl: address(input.issueUrl),
     evidenceUrl: address(input.evidenceUrl),
-    commit: input.commit.toLowerCase(),
+    commit: normalizeCommit(input.commit),
     finishedAt: finished.toISOString(),
   });
 }

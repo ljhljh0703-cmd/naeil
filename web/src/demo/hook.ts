@@ -62,6 +62,7 @@ type Body = {
   projectId: string;
   title: string;
   url: string | null;
+  commit: string | null;
   milestoneId?: string;
 };
 
@@ -162,6 +163,15 @@ const routes: [string, RegExp, Handler][] = [
     /^\/v1\/tasks\/([^/]+)\/ops-issue$/,
     (s, id, _q, b) => {
       s.setOpsIssue(me, id, b.url);
+      return toTask(must(s.getTask(id)));
+    },
+  ],
+  ["GET", /^\/v1\/tasks\/([^/]+)\/verification-status$/, (s, id) => s.verificationStatus(id)],
+  [
+    "PUT",
+    /^\/v1\/tasks\/([^/]+)\/fix-commit$/,
+    (s, id, _q, b) => {
+      s.setFixCommit(me, id, b.commit);
       return toTask(must(s.getTask(id)));
     },
   ],

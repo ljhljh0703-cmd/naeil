@@ -14,6 +14,7 @@ export const ACTION: Record<string, string> = {
   create: "생성",
   status: "상태 변경",
   "verification-recorded": "검사 실행 기록",
+  "fix-commit": "수정 커밋 변경",
   update: "수정",
   block: "보류",
   unblock: "보류 해제",

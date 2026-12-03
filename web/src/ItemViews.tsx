@@ -1,5 +1,7 @@
 // 카드와 상세 칸을 그리는 공통 부품. 종류별 화면은 만들지 않고 items.ts 의 모양만 받는다.
 import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import type { VerificationStatus } from "../../src/verification.js";
+import { api } from "./api.js";
 import { CategoryIcon, categoryLabel, StatusMark } from "./icons.js";
 import {
   type Action,
@@ -227,6 +229,63 @@ function ControlView({ action, onChange }: { action: Action; onChange: (v: strin
   );
 }
 
+const VERDICT_LABEL = { pass: "통과", fail: "실패", stale: "낡음", unknown: "모름" };
+const AUTHOR_LABEL = { waiting: "기다림", confirmed: "확인함", "changes-requested": "다시 확인" };
+
+function VerificationSummary({ taskId }: { taskId: string }) {
+  const [summary, setSummary] = useState<VerificationStatus | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void api.verificationStatus(taskId).then(
+      (data) => {
+        if (active) setSummary(data);
+      },
+      (err: Error) => {
+        if (active) setError(err.message);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [taskId]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!summary) return <p role="status">검증 기록을 불러오는 중</p>;
+  return (
+    <dl className="fields">
+      <div>
+        <dt>수정됨</dt>
+        <dd>
+          {summary.fixedCommit ? (
+            <code title={summary.fixedCommit}>{summary.fixedCommit.slice(0, 12)}</code>
+          ) : (
+            "커밋 없음"
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>검증됨</dt>
+        <dd>
+          {VERDICT_LABEL[summary.verdict]}
+          {summary.run && (
+            <>
+              {" "}
+              /{" "}
+              <a href={summary.run.evidenceUrl} target="_blank" rel="noopener noreferrer">
+                실행 기록
+              </a>
+            </>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>사람 확인</dt>
+        <dd>{AUTHOR_LABEL[summary.author]}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function SectionView({
   s,
   onOpen,
@@ -241,6 +300,12 @@ function SectionView({
   return (
     <section className={`d-section d-${s.kind}`} aria-label={"title" in s ? s.title : undefined}>
       {"title" in s && s.title && <h3>{s.title}</h3>}
+      {s.kind === "verification" && (
+        <>
+          <VerificationSummary key={s.revision} taskId={itemRef.id} />
+          <ControlView action={s.commit} onChange={(value) => onAction(itemRef, s.commit, value)} />
+        </>
+      )}
       {s.kind === "actions" && (
         <div className="row">
           {s.actions.map((a) =>
