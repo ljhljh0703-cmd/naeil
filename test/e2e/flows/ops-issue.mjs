@@ -23,6 +23,10 @@ export async function run({ api, base, ok, out, page, until }) {
       await input(p).fill(text);
       await issue(p).getByRole("button", { name: "저장" }).click();
     };
+    const summary = (p) => issue(p).locator("summary");
+    await summary(pc.p).waitFor();
+    ok(!(await input(pc.p).isVisible()), "연결이 없는 운영 이슈 입력은 기본으로 접힘");
+    await summary(pc.p).click();
     await save(pc.p, address);
     await open(pc.p).waitFor();
     ok(
@@ -71,7 +75,9 @@ export async function run({ api, base, ok, out, page, until }) {
     await issue(phone.p).getByRole("button", { name: "연결 끊기" }).click();
     ok(await until(async () => (await open(phone.p).count()) === 0), "전화 화면에서 연결 끊기");
     await phone.p.reload();
-    await input(phone.p).waitFor();
+    await summary(phone.p).waitFor();
+    ok(!(await input(phone.p).isVisible()), "연결을 끊고 새로고침하면 원문 주소 입력은 접힘");
+    await summary(phone.p).click();
     ok(
       (await input(phone.p).inputValue()) === "" && (await open(phone.p).count()) === 0,
       "새로고침 뒤에도 연결 없음",

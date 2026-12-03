@@ -211,6 +211,7 @@ h2 {
 }
 
 button,
+.action-link,
 input,
 select {
   font: inherit;
@@ -218,7 +219,8 @@ select {
   color: var(--ink);
 }
 
-button {
+button,
+.action-link {
   border: 0;
   border-radius: var(--r-ctl);
   padding: 10px var(--s4);
@@ -228,7 +230,23 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.d-actions summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.d-actions details[open] summary {
+  margin-bottom: var(--s2);
+}
+
+button:hover,
+.action-link:hover {
   filter: brightness(0.97);
 }
 
@@ -238,6 +256,7 @@ button:disabled {
 }
 
 button:focus-visible,
+.action-link:focus-visible,
 input:focus-visible,
 select:focus-visible {
   outline: 2px solid var(--accent);
