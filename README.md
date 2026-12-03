@@ -68,6 +68,9 @@ M0, M1 은 마일스톤(계획 묶음) 번호이고, 0.1.0 같은 버전 번호�
 - [비슷한 도구와 비교](docs/research/similar-tools.md): Backlog.md, agents-board, agendum, handover의 공통 기능과 차이
 
 ## 처음 한 번
+
+운영 작업판과 같은 컴퓨터에서 시험하려면 별도 복제본과 운영 환경 변수가 없는 터미널을 사용하세요. 예시의 포트 3710과 별도 자료 경로를 유지합니다.
+
 ```bash
 cd naeil
 npm ci
@@ -75,7 +78,7 @@ cp .env.example .env          # PowerShell에서는 Copy-Item .env.example .env
 npm run key -- new author     # 화면용 API 키. 한 번만 보이니 바로 복사
 ```
 
-같은 컴퓨터에서 운영 작업판을 쓰고 있다면, 처음 시험할 때는 `.env`의 `NAEIL_PORT=3710`과 `NAEIL_DB=../naeil-local/naeil.db`를 유지하세요. 포트와 자료 경로를 비워 두면 서버는 포트 3700과 기본 자료 경로를 쓰며, 윈도우의 기본 파일은 `%LOCALAPPDATA%\naeil\naeil.db`입니다.
+예시의 자료 파일은 `NAEIL_DB=../naeil-local/naeil.db`입니다. 포트와 자료 경로를 지정하지 않으면 서버는 포트 3700과 기본 자료 경로를 쓰며, 윈도우의 기본 파일은 `%LOCALAPPDATA%\naeil\naeil.db`입니다.
 
 `npm ci`가 성공했다면 설치 스크립트 경고 두 줄은 넘어가도 됩니다.
 
