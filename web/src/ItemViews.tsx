@@ -238,32 +238,47 @@ function SectionView({
   onAction: ActFn;
   itemRef: ItemRef;
 }) {
+  const collapsed = s.kind === "actions" && s.collapsed;
+  const actions = s.kind === "actions" && (
+    <div className="row">
+      {s.actions.map((a) =>
+        a.control ? (
+          <ControlView key={a.id} action={a} onChange={(v) => onAction(itemRef, a, v)} />
+        ) : a.href ? (
+          <a
+            className="action-link"
+            key={a.id}
+            href={a.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {a.label}
+          </a>
+        ) : (
+          <button
+            key={a.id}
+            type="button"
+            className={a.tone === "primary" ? "primary" : a.tone === "danger" ? "ghost danger" : ""}
+            onClick={() => onAction(itemRef, a)}
+          >
+            {a.label}
+          </button>
+        ),
+      )}
+    </div>
+  );
   return (
     <section className={`d-section d-${s.kind}`} aria-label={"title" in s ? s.title : undefined}>
-      {"title" in s && s.title && <h3>{s.title}</h3>}
-      {s.kind === "actions" && (
-        <div className="row">
-          {s.actions.map((a) =>
-            a.control ? (
-              <ControlView key={a.id} action={a} onChange={(v) => onAction(itemRef, a, v)} />
-            ) : a.href ? (
-              <a key={a.id} href={a.href} target="_blank" rel="noopener noreferrer">
-                {a.label}
-              </a>
-            ) : (
-              <button
-                key={a.id}
-                type="button"
-                className={
-                  a.tone === "primary" ? "primary" : a.tone === "danger" ? "ghost danger" : ""
-                }
-                onClick={() => onAction(itemRef, a)}
-              >
-                {a.label}
-              </button>
-            ),
-          )}
-        </div>
+      {collapsed ? (
+        <details>
+          <summary>{s.title}</summary>
+          {actions}
+        </details>
+      ) : (
+        <>
+          {"title" in s && s.title && <h3>{s.title}</h3>}
+          {actions}
+        </>
       )}
       {s.kind === "fields" && (
         <dl className="fields">
