@@ -44,6 +44,7 @@ export const toTask = (t: Task) => ({
   body: t.body,
   owner: t.owner ?? "author",
   sourceUrl: t.source_url ?? null,
+  opsIssueUrl: t.ops_issue_url ?? null,
   progressNote: t.progress_note ?? null,
   priority: t.priority ?? "normal",
   number: t.seq ?? null,

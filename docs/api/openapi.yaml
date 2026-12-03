@@ -519,6 +519,37 @@ paths:
               schema: { $ref: "#/components/schemas/Task" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/tasks/{taskId}/ops-issue:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    put:
+      tags: [tasks]
+      operationId: setOpsIssue
+      x-naeil-who: [human]
+      summary: 할 일의 운영 이슈 원문 주소 연결 또는 해제
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              additionalProperties: false
+              properties:
+                url: { type: [string, "null"], maxLength: 2048, description: HTTP 원문 주소 또는 연결을 끊을 때 null }
+      responses:
+        "200":
+          description: 운영 이슈 연결이 반영된 할 일
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /v1/tasks/{taskId}/hold:
     parameters:
       - $ref: "#/components/parameters/TaskId"
@@ -1231,6 +1262,7 @@ components:
             body: { type: [string, "null"] }
             owner: { $ref: "#/components/schemas/Owner" }
             sourceUrl: { type: [string, "null"], description: 가져온 일의 원문 주소 }
+            opsIssueUrl: { type: [string, "null"], description: 연결한 운영 이슈의 원문 주소 }
             progressNote: { type: [string, "null"], description: 어디까지 했나 한 줄 }
             priority: { $ref: "#/components/schemas/Priority" }
             number: { type: [integer, "null"], description: 프로젝트 안 번호. 표지와 붙여 「회귀-12」처럼 부름 (0.9.0) }

@@ -23,6 +23,7 @@ export type Control =
 export type Action = {
   id: string;
   label: string;
+  href?: string;
   tone?: "primary" | "default" | "danger";
   control?: Control;
 };
@@ -34,7 +35,7 @@ export type Section =
   | { id: string; kind: "body"; title?: string; text: string | null; note?: string }
   | { id: string; kind: "timeline"; title?: string; events: Event[] }
   | { id: string; kind: "list"; title?: string; items: CardModel[] }
-  | { id: string; kind: "actions"; actions: Action[] };
+  | { id: string; kind: "actions"; title?: string; collapsed?: boolean; actions: Action[] };
 
 export type CardModel = {
   ref: ItemRef;
@@ -205,7 +206,7 @@ function decisionSections(ctx: Ctx, t: ApiTask): Section[] {
         text: ask.question,
         note: [ask.basis ? `근거: ${ask.basis}` : "", `물은 쪽: ${ask.askedBy}`]
           .filter(Boolean)
-          .join(" · "),
+          .join(" / "),
       },
       {
         id: "decision-actions",
@@ -382,6 +383,25 @@ registerItemType<ApiTask>("task", {
             { label: "몫", value: t.owner === "ai" ? "AI 담당 (지금 할 것 후보에서 빠짐)" : null },
             { label: "만든 날", value: timeOf(t.createdAt) },
             { label: "마지막으로 바뀜", value: timeOf(t.updatedAt) },
+          ],
+        },
+        {
+          id: "ops-issue",
+          kind: "actions",
+          title: "운영 이슈",
+          collapsed: !t.opsIssueUrl,
+          actions: [
+            {
+              id: "ops-issue",
+              label: "원문 주소",
+              control: { kind: "text", value: t.opsIssueUrl ?? "", maxLength: 2048 },
+            },
+            ...(t.opsIssueUrl
+              ? [
+                  { id: "open-ops-issue", label: "원문 열기", href: t.opsIssueUrl },
+                  { id: "unlink-ops-issue", label: "연결 끊기" },
+                ]
+              : []),
           ],
         },
         {
@@ -599,7 +619,7 @@ registerItemType<Milestone>("milestone", {
               value:
                 p.total === 0
                   ? "속한 할 일 없음"
-                  : `${p.done}/${p.total} 완료${p.doing ? ` · 진행 중 ${p.doing}` : ""} (${p.percent}%)`,
+                  : `${p.done}/${p.total} 완료${p.doing ? ` / 진행 중 ${p.doing}` : ""} (${p.percent}%)`,
             },
             { label: "만든 날", value: timeOf(m.createdAt) },
           ],
