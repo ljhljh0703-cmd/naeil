@@ -17,6 +17,7 @@ const server = buildMcpServer(
     url: process.env.NAEIL_URL ?? "http://127.0.0.1:3700",
     apiKey,
     session: process.env.NAEIL_SESSION ?? null,
+    mode: process.env.NAEIL_MCP_MODE === "1",
   },
   VERSION,
 );

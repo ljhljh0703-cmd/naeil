@@ -72,7 +72,7 @@ export type Decision = {
 };
 
 export type Setting = {
-  name: "handoff";
+  name: "handoff" | "claude-mode";
   label: string;
   enabled: boolean;
   reason: string | null;
@@ -106,7 +106,7 @@ export type Change = {
   actor: string;
   actorKind?: "human" | "ai" | "ci" | null;
   session: string | null;
-  entity: "project" | "milestone" | "task";
+  entity: "project" | "milestone" | "task" | "setting";
   entityId: string;
   action: string;
   details: Record<string, unknown> | null;

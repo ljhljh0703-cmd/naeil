@@ -1,0 +1,12 @@
+{
+  "board": {
+    "type": "stdio",
+    "command": "node",
+    "args": ["${NAEIL_MODE_MCP_ENTRY}"],
+    "env": {
+      "NAEIL_API_KEY": "${NAEIL_MODE_API_KEY}",
+      "NAEIL_URL": "${NAEIL_URL:-http://127.0.0.1:3700}",
+      "NAEIL_MCP_MODE": "1"
+    }
+  }
+}
