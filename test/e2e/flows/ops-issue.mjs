@@ -13,7 +13,7 @@ export async function run({ api, base, ok, out, page, until }) {
   const phone = await page({ width: 390, height: 844 });
   try {
     await pc.ctx.route(address, (req) =>
-      req.fulfill({ contentType: "text/html", body: "<h1>운영 이슈 27</h1>" }),
+      req.fulfill({ contentType: "text/html; charset=utf-8", body: "<h1>운영 이슈 27</h1>" }),
     );
     await pc.p.goto(url.href);
     const issue = (p) => p.getByRole("region", { name: "운영 이슈" });
@@ -61,6 +61,13 @@ export async function run({ api, base, ok, out, page, until }) {
       "390px 가로 넘침 없음",
     );
     await phone.p.screenshot({ path: `${out}/ops-issue-390.png` });
+    await save(phone.p, "ftp://ops.example.test/incidents/27");
+    const phoneError = phone.p.getByRole("alert");
+    await phoneError.waitFor();
+    ok(
+      (await phoneError.textContent()).includes("원문 주소를 입력해 주세요"),
+      "390px에서도 주소 오류 안내",
+    );
     await issue(phone.p).getByRole("button", { name: "연결 끊기" }).click();
     ok(await until(async () => (await open(phone.p).count()) === 0), "전화 화면에서 연결 끊기");
     await phone.p.reload();
