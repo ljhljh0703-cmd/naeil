@@ -101,7 +101,11 @@ it("현재 수정의 검사를 판정하고 스위치를 꺼도 새 기록과 �
     );
     expect((await status()).json()).toMatchObject({ verdict: "fail", author: "confirmed" });
     expect((await commit(c)).statusCode).toBe(200);
-    expect((await status()).json()).toMatchObject({ fixedCommit: c, verdict: "stale" });
+    expect((await status()).json()).toMatchObject({
+      fixedCommit: c,
+      verdict: "stale",
+      author: "confirmed",
+    });
   } finally {
     await app.close();
     db.close();

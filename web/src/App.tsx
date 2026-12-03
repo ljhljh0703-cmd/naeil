@@ -371,7 +371,7 @@ export function App() {
     ...c,
     status: undefined,
   }));
-  const recentCards = foldImports(changes)
+  const recentCards = foldImports(changes.filter((change) => change.entity !== "setting"))
     .slice(0, 6)
     .map((row) => {
       const c = cardOf(ctx, { type: "change", id: String(row.change.id) });

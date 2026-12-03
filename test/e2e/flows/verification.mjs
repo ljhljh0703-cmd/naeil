@@ -76,6 +76,14 @@ export async function run({ api, base, cli, ok, out, page, until }) {
     await pc.p.getByRole("button", { name: "검증 규칙 켜짐", exact: true }).click();
     const off = pc.p.getByRole("button", { name: "검증 규칙 꺼짐", exact: true });
     await off.waitFor();
+    const recent = pc.p.getByRole("region", { name: "방금 한 일" });
+    await recent.waitFor();
+    ok(
+      (await recent.getByText("검증 규칙 수정", { exact: true }).count()) === 0,
+      "검증 규칙 변경은 방금 한 일에 섞이지 않음",
+    );
+    await off.scrollIntoViewIfNeeded();
+    await pc.p.screenshot({ path: `${out}/verification-switch-off-pc.png` });
     await phone.p.reload();
     await phone.p.locator("#detail-title:not([aria-busy])").waitFor();
     ok(

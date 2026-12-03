@@ -52,7 +52,7 @@ import {
 } from "./shape.js";
 import { allowedKinds, routeSchema, specSchemaBundle, toFastifyPath } from "./spec.js";
 import { kstDate } from "./today.js";
-import { receiveVerification, type VerificationInput } from "./verification.js";
+import type { VerificationInput } from "./verification.js";
 
 // 옛 방식(CommonJS) 꾸러미라 .default 로 꺼낸다
 const Ajv = AjvModule.default;
@@ -494,7 +494,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
 
   route("POST", "/v1/tasks/{taskId}/verification", async (req) => {
     const { taskId } = req.params as { taskId: string };
-    return receiveVerification(storeFor(req), req.who, taskId, req.body as VerificationInput);
+    return storeFor(req).recordVerification(req.who, taskId, req.body as VerificationInput);
   });
 
   route("PUT", "/v1/tasks/{taskId}/block", async (req, reply) => {

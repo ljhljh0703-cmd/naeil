@@ -36,7 +36,7 @@ export type Section =
   | { id: string; kind: "timeline"; title?: string; events: Event[] }
   | { id: string; kind: "list"; title?: string; items: CardModel[] }
   | { id: string; kind: "verification"; title: string; revision: string; commit: Action }
-  | { id: string; kind: "actions"; title?: string; actions: Action[] };
+  | { id: string; kind: "actions"; title?: string; collapsed?: boolean; actions: Action[] };
 
 export type CardModel = {
   ref: ItemRef;
@@ -392,6 +392,7 @@ registerItemType<ApiTask>("task", {
           id: "ops-issue",
           kind: "actions",
           title: "운영 이슈",
+          collapsed: !t.opsIssueUrl,
           actions: [
             {
               id: "ops-issue",
