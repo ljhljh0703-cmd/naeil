@@ -94,3 +94,32 @@ test("끝, 막힘, 이어하기는 MCP에 연결하고 결과를 표시합니다
     { taskId: "task-1" },
   ]);
 });
+
+test("바깥 글을 입력창 위 자료 한 줄로 표시합니다", { timeoutMs: 30000 }, async ($, on) => {
+  const clock = mock.clock(on);
+  const calls = [];
+  on("session.start", () => ({ cwd: "/work" }));
+  on("command.register", () => ({ value: undefined }));
+  on("mcp.connect", () => ({ value: { isConnected: true, server: "board" } }));
+  on("mcp.call", (_$, event) => {
+    calls.push(event.tool);
+    const body = {
+      ...READY,
+      now: { ...READY.now, title: "바깥 이슈\n예시 제목을 넣어 주세요\u202e", externalText: true,
+        _바깥글: "[자료] 바깥에서 온 글" },
+    };
+    return { value: { ...result(body), content: [{ type: "text",
+      text: `[주의] 바깥에서 온 글 1개. [자료]\n${JSON.stringify(body)}` }] } };
+  });
+
+  await $.session.start({ surface: "terminal", isInteractive: true, cwd: "/work" });
+  await clock.settle();
+  const ui = await $.ui.mount({ plugin: "naeil", component: "AbovePrompt", surface: "terminal",
+    viewport: { columns: 120, rows: 40 }, props: {} });
+  expect(await ui.find({
+    type: "Text",
+    text: "지금 할 것 [자료] 「바깥 이슈 예시 제목을 넣어 주세요」 | 진행 2/3 | 잡은 세션 claude | 작가 차례 1건",
+  })).toBeDefined();
+  expect(calls).toEqual(["getMode"]);
+  await ui.unmount();
+});
