@@ -2,6 +2,7 @@
 // 형태면 좋겠음 누르면 볼 수 있게. 이런 범용성 확장성」).
 // 근거 조사: 카드 앞면은 적게, 상세는 칸 배열 (Trello 카드 뒷면 칸 · Backstage 종류별 탭 · Jira 빈 칸 숨김).
 // 새 종류(마일스톤 · AI 세션 · 스킬)는 registerItemType 하나로 끼운다. 칸 모양은 공통 틀이 그린다.
+import { heldByLabel } from "../../src/change-labels.js";
 import type { ApiTask, Change, Decision, Milestone, Project } from "./api.js";
 import { groupBoard, isComplete, progressOf, sortForBoard } from "./board.js";
 import type { Mark } from "./icons.js";
@@ -257,9 +258,12 @@ export const markOf = (t: ApiTask): Mark =>
         ? "doing"
         : "todo";
 
-// 카드 칩: 골라야 해요는 물음표 모양이 대신하고, 바깥에서 온 글 표시는 상세에만 둔다 (0.10.0)
+const MATERIAL_CHIP: Chip = { label: "[자료]", tone: "neutral" };
+
+// 골라야 해요는 물음표 모양으로 표시한다.
 export function taskChips(t: ApiTask, ctx: Ctx): Chip[] {
   const chips: Chip[] = [];
+  if (t.externalText) chips.push(MATERIAL_CHIP);
   if (t.blockedReason && t.blockedReason !== "my_decision")
     chips.push({ label: BLOCKED[t.blockedReason], tone: "warn" });
   if (t.status !== "done" && t.priority === "high")
@@ -284,6 +288,7 @@ registerItemType<ApiTask>("task", {
     mark: markOf(t),
     status: { label: STATUS[t.status], tone: statusTone[t.status] },
     chips: taskChips(t, ctx),
+    meta: t.blockedReason === "ai_working" && t.heldBy ? heldByLabel(t.heldBy) : undefined,
   }),
   detail: (t, ctx) => {
     const actions: Action[] = [];
@@ -525,6 +530,10 @@ registerItemType<Change>("change", {
     ref: { type: "change", id: String(c.id) },
     title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
     tag: changeTag(c, ctx),
+    chips:
+      c.entity === "task" && ctx.tasks.some((t) => t.id === c.entityId && t.externalText)
+        ? [MATERIAL_CHIP]
+        : undefined,
     meta: `${timeOf(c.at)} / ${whoOf(c.actor, c.session)}`,
   }),
   detail: (c, ctx) => {

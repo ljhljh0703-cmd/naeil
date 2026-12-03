@@ -310,6 +310,10 @@ select {
   .add {
     grid-template-columns: 1fr;
   }
+
+  .add input[aria-label="새 프로젝트 이름"] {
+    order: 0;
+  }
 }
 
 .list {
@@ -473,6 +477,7 @@ code {
 }
 
 .meta-text {
+  overflow-wrap: anywhere;
   color: var(--ink-3);
   font-size: var(--t-meta);
 }

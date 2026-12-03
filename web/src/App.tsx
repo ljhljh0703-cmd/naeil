@@ -81,8 +81,8 @@ function KeyForm({ onSaved, error }: { onSaved: () => void; error?: string }) {
       <section className="card">
         <h2>API 키 넣기</h2>
         <p className="muted">
-          맥 터미널에서 <code>npm run key -- new author</code> 로 만든 화면용 API 키를 붙여
-          넣으세요. 이 브라우저에만 저장됩니다.
+          터미널에서 <code>npm run key -- new author</code>로 만든 화면용 API 키를 붙여 넣으세요. 이
+          브라우저에만 저장됩니다.
         </p>
         {error && <p className="error">{error}</p>}
         <form onSubmit={submit} className="row">
@@ -513,19 +513,29 @@ export function App() {
       <p className="meta">
         {nowTag && <TagChip tag={nowTag} />}
         {nowTag?.name}
+        {current.externalText && <span className="chip">[자료]</span>}
         {current.status === "doing" && <span className="chip tone-info">진행 중</span>}
         {current.dueAt && <span className="chip">{dLabel(dDay(current.dueAt, now))}</span>}
         {day.pinned === current.id && <span className="chip">오늘 할 일</span>}
       </p>
       <div className="row">
         {current.status === "todo" ? (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => void run(() => api.setStatus(current.id, "doing"))}
-          >
-            시작
-          </button>
+          current.externalText ? (
+            <button
+              type="button"
+              onClick={(e) => openItem({ type: "task", id: current.id }, [], e.currentTarget)}
+            >
+              자료 보기
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void run(() => api.setStatus(current.id, "doing"))}
+            >
+              시작
+            </button>
+          )
         ) : (
           <button
             type="button"
@@ -653,6 +663,7 @@ export function App() {
             <div className="today-main">
               {modeBar}
               {current ? nowCard : emptyNow}
+              {!current && <AddTask projects={projects} onDone={reload} onError={setError} />}
 
               {mode === "focus" ? (
                 <section className="card focus-foot" aria-labelledby="done-title">
@@ -734,7 +745,7 @@ export function App() {
                     </p>
                   )}
 
-                  <AddTask projects={projects} onDone={reload} onError={setError} />
+                  {current && <AddTask projects={projects} onDone={reload} onError={setError} />}
 
                   <section className="card">
                     <button
@@ -926,6 +937,9 @@ function AddTask({
   return (
     <section className="card">
       <p className="label">할 일 넣기</p>
+      {!chosen && !newProject.trim() && (
+        <p className="muted">프로젝트 이름을 비워 두면 「기본」 프로젝트에 넣습니다.</p>
+      )}
       <form className="add" onSubmit={submit}>
         <input
           aria-label="할 일"

@@ -31,6 +31,7 @@ const ALL = [
   "mode",
   "ops-issue",
   "verification",
+  "first-use",
 ];
 const pick = process.argv.slice(2);
 const flows = pick.length > 0 ? pick : ALL;

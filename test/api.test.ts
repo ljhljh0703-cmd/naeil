@@ -348,6 +348,54 @@ describe("멈춤·휴지통·되살리기", () => {
   });
 });
 
+describe("본문 없는 할 일 요청", () => {
+  async function sendEmptyJson(method: "DELETE" | "POST", specPath: string, id: string) {
+    const url = specPath.replace("{taskId}", id);
+    const headers = { "content-type": "application/json" };
+    const malformed = await call(method, specPath, { url, headers, body: "{" });
+    expect(malformed.statusCode).toBe(400);
+    expect(malformed.json().type).toMatch(/#bad-input$/);
+    return call(method, specPath, { url, headers });
+  }
+
+  it("DELETE /hold는 JSON 머리말과 빈 본문으로 잡기를 푼다", async () => {
+    const id = await newTask(await newProject());
+    const url = `/v1/tasks/${id}`;
+    expect((await call("POST", "/v1/tasks/{taskId}/hold", { url: `${url}/hold` })).statusCode).toBe(
+      200,
+    );
+    expect((await sendEmptyJson("DELETE", "/v1/tasks/{taskId}/hold", id)).statusCode).toBe(204);
+    expect((await call("GET", "/v1/tasks/{taskId}", { url })).json().blockedReason).toBeNull();
+  });
+
+  it("DELETE /block은 JSON 머리말과 빈 본문으로 멈춤을 푼다", async () => {
+    const id = await newTask(await newProject());
+    await call("PUT", "/v1/tasks/{taskId}/block", {
+      url: `/v1/tasks/${id}/block`,
+      body: { reason: "tech" },
+    });
+    const result = await sendEmptyJson("DELETE", "/v1/tasks/{taskId}/block", id);
+    expect(result.statusCode).toBe(200);
+    expect(result.json().blockedReason).toBeNull();
+  });
+
+  it("POST /revive는 JSON 머리말과 빈 본문으로 할 일을 되살린다", async () => {
+    const id = await newTask(await newProject());
+    await call("DELETE", "/v1/tasks/{taskId}", { url: `/v1/tasks/${id}` });
+    const result = await sendEmptyJson("POST", "/v1/tasks/{taskId}/revive", id);
+    expect(result.statusCode).toBe(200);
+    expect(result.json().deletedAt).toBeNull();
+  });
+
+  it("DELETE /tasks/{taskId}는 JSON 머리말과 빈 본문으로 할 일을 휴지통에 넣는다", async () => {
+    const id = await newTask(await newProject());
+    expect((await sendEmptyJson("DELETE", "/v1/tasks/{taskId}", id)).statusCode).toBe(204);
+    expect((await call("GET", "/v1/tasks/{taskId}", { url: `/v1/tasks/${id}` })).statusCode).toBe(
+      404,
+    );
+  });
+});
+
 describe("목록 나누기 (커서)", () => {
   it("5개를 2개씩 받으면 3번에 끝나고, 겹치거나 빠지는 게 없다", async () => {
     const p = await newProject();

@@ -11,7 +11,7 @@
 | ![오늘 화면, PC](docs/images/today-pc.png) | ![오늘 화면, 폰](docs/images/today-phone.png) |
 
 ## 되는 것 (0.11.1)
-- **오늘 화면**: 지금 할 것 1개, 마지막에 한 일, 내가 정할 것, 마감 가까운 것. 지금 할 것은 서버가 계산해서 PC, 폰, AI 도구가 같은 것을 봄. 건너뛰기와 오늘 할 일 고정도 날짜별로 서버에 저장
+- **오늘 화면**: 지금 할 것 1개, 마지막에 한 일, 내가 정할 것, 마감 가까운 것. 지금 할 것은 서버가 계산해서 PC, 폰, AI 도구가 같은 것을 봄. 건너뛰기와 오늘 할 일 고정도 날짜별로 서버에 저장. 바깥에서 온 할 일에는 [자료] 표시가 붙고 지금 할 것이 비어 있으면 바로 밑에서 할 일을 넣을 수 있음
 - **마일스톤 화면**: 프로젝트마다 진행 막대와 다음 마일스톤을 표시함. 마일스톤마다 완료 목표를 한 줄로 적을 수 있음
 - **결정 대기함**: AI 세션이 질문, 선택지, 추천, 근거를 남기면 할 일이 내 결정 대기로 바뀜. 버튼을 눌러 고르면 세션이 답을 읽어 감
 - **인수인계 문서**: 목표, 남은 일과 어디까지, 바뀐 것, 근거, 막힌 것을 한 번에 복사. 다음 세션에 붙여 넣으면 이어서 시작
@@ -68,16 +68,23 @@ M0, M1 은 마일스톤(계획 묶음) 번호이고, 0.1.0 같은 버전 번호�
 - [비슷한 도구와 비교](docs/research/similar-tools.md): Backlog.md, agents-board, agendum, handover의 공통 기능과 차이
 
 ## 처음 한 번
+
+운영 작업판과 같은 컴퓨터에서 시험할 때는 별도 복제본과 운영 환경 변수가 없는 터미널을 사용함. 예시의 포트 3710과 별도 자료 경로를 유지함.
+
 ```bash
 cd naeil
 npm ci
-cp .env.example .env          # 포트 등. 자료 파일 자리는 비워 두면 저장소 밖 앱 자료 폴더
+cp .env.example .env          # PowerShell에서는 Copy-Item .env.example .env
 npm run key -- new author     # 화면용 API 키. 한 번만 보이니 바로 복사
 ```
 
+예시의 자료 파일은 `NAEIL_DB=../naeil-local/naeil.db`. 포트와 자료 경로를 지정하지 않으면 서버는 포트 3700과 기본 자료 경로를 사용함. 윈도우의 기본 파일은 `%LOCALAPPDATA%\naeil\naeil.db`.
+
+npm 11.20.0에서 `allowScripts`에 등록되지 않은 `better-sqlite3`와 `esbuild`의 설치 스크립트 경고 두 건이 나옴. `npm ci`가 성공한 임시 복제본에서 두 모듈이 동작했으므로 이 두 경고는 넘어가도 됨.
+
 ## 켜기
 ```bash
-npm start                     # 서버와 화면을 빌드하고, 빌드한 버전으로 켠다 → http://127.0.0.1:3700
+npm start                     # 예시 설정으로 켜면 http://127.0.0.1:3710
 ```
 늘 켜 두려면 윈도우는 `npm run deploy:windows`, 맥은 `npm run deploy:mac`. 폰에서는 `scripts\windows\phone.ps1` 이 여는 Tailscale 암호화 주소로. 자세한 것은 `docs/ops/running.md`.
 
@@ -94,13 +101,44 @@ npm start                     # 서버와 화면을 빌드하고, 빌드한 버�
 | `npm run key -- list` | 목록 (키 원문은 다시 못 봄) |
 
 - 서버에는 키 원문 대신 잠근 값(해시)만 남는다
-- AI 세션은 요청 머리말에 `Authorization: Bearer <키>` 와 세션 이름표 `X-Naeil-Session: session-3` 를 붙인다
+- MCP 연결 설정에는 AI 키를 `NAEIL_API_KEY`에 넣음. API를 직접 부르는 세션은 요청 머리말에 `Authorization: Bearer <키>`와 `X-Naeil-Session: session-3`을 붙임
 - 서버가 API 키를 확인해 변경 기록에 작성자를 남긴다
 
 ## API 한눈에
 전체는 `docs/api/openapi.yaml`. 오류는 전부 한 가지 모양(`application/problem+json`), 종류는 `docs/errors.md`.
 
-자동 검사는 실행이 끝난 뒤 `POST /v1/tasks/{taskId}/verification`으로 결과를 보냅니다. 실행마다 고유한 번호를 쓰고 연결된 이슈의 원문 주소, 전체 커밋 번호, 끝난 시각과 실행 기록 주소를 함께 보냅니다. `GET`으로 최근 기록을 읽을 수 있습니다.
+요청 본문은 JSON으로 보냄. 프로젝트 ID는 `GET /v1/projects`에서, 할 일 ID는 `GET /v1/tasks`에서 확인함.
+
+**할 일 만들기** `POST /v1/tasks`
+
+```json
+{"projectId":"<프로젝트 ID>","title":"배포 안내 확인","externalText":true}
+```
+
+바깥에서 받은 할 일은 `externalText: true`로 만듦. 다시 요청할 때는 8자 이상 64자 이하의 `Idempotency-Key`에 처음과 같은 값을 보냄.
+
+**검사 결과 보내기** `POST /v1/tasks/{taskId}/verification`
+
+```json
+{
+  "issueUrl":"https://ops.example.test/issues/27",
+  "executionId":"build-27-1",
+  "commit":"0123456789abcdef0123456789abcdef01234567",
+  "result":"pass",
+  "finishedAt":"2026-12-04T02:00:00Z",
+  "evidenceUrl":"https://builds.example.test/runs/27"
+}
+```
+
+CI 키로 보내고 `issueUrl`에는 할 일에 연결된 주소를 넣음. 같은 실행 번호로 같은 내용을 보내면 기존 기록을 돌려줌. 할 일 상세의 **운영 이슈** 바로 아래에 있는 **검증 기록**에서 **수정 커밋**을 저장함.
+
+**설정 끄기** `PUT /v1/settings/verification`
+
+```json
+{"enabled":false,"reason":"검사 기록을 확인하는 동안 잠시 끕니다"}
+```
+
+AI 키로 설정을 켜거나 끌 때는 `reason`에 공백이 아닌 이유 한 줄을 넣음. 작가 키에서는 생략할 수 있음.
 
 | 주소 | 하는 일 |
 |---|---|
@@ -114,12 +152,12 @@ npm start                     # 서버와 화면을 빌드하고, 빌드한 버�
 | `/v1/handoff` | 인수인계 문서 |
 | `/v1/changes` | 변경 기록 (누가, 종류, 항목, 날짜로 거르기) |
 | `/v1/usage` | 날짜별 사용 기록 |
-| `/v1/settings` | 기능 기능 설정. AI 가 끄면 이유 한 줄 필수, 오늘 화면 맨 위에 알림 |
+| `/v1/settings`, `/v1/settings/{name}` | 기능 설정 조회와 변경. AI가 바꿀 때 이유 한 줄 필수 |
 
 ## 만들 때
 ```bash
 npm run dev          # 서버 (코드 바꾸면 다시 켜짐)
-npm run dev:web      # 화면 (http://127.0.0.1:5173, API는 3700으로 넘김)
+npm run dev:web      # 화면 (http://127.0.0.1:5173, API는 설정된 서버 포트로 전달)
 npm run check        # 코드 검사, 타입 검사, 시험, 빌드 스모크 테스트
 npm run e2e          # 빌드하고 실제 브라우저로 흐름 전부 (캡처는 test/e2e/out/)
 npm run e2e:demo     # 시연판 빌드하고 시험

@@ -41,7 +41,7 @@ try {
       `\n「${name}」 API 키, 종류 ${kind} (지금 한 번만 보입니다. 바로 복사해 두세요)\n\n  ${key}\n`,
     );
     console.log(
-      "어디에 넣나: 화면은 첫 화면의 API 키 칸, AI 세션은 그 도구 설정 파일의 NAEIL_KEY.",
+      "어디에 넣나: 화면은 첫 화면의 API 키 칸, AI 세션은 그 도구 설정 파일의 NAEIL_API_KEY.",
     );
     console.log(
       "저장소(깃허브)에는 절대 올리지 마세요. 잃어버리면 revoke 후 새로 만들면 됩니다.\n",

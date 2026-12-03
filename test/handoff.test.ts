@@ -126,6 +126,35 @@ describe("결정함", () => {
 });
 
 describe("인수인계 문서", () => {
+  it("바뀐 것에는 잡기와 완료 보고를 한글로 적고 시각을 한 번 표시한다", async () => {
+    const { p } = await setup();
+    const taskId = (
+      await call("POST", "/v1/tasks", {
+        body: { projectId: p, title: "바깥 글 확인", externalText: true },
+      })
+    ).json().id;
+    const hold = await call("POST", "/v1/tasks/{taskId}/hold", {
+      url: `/v1/tasks/${taskId}/hold`,
+      key: claude,
+    });
+    expect(hold.statusCode).toBe(200);
+    const report = await app.inject({
+      method: "PATCH",
+      url: `/v1/tasks/${taskId}`,
+      headers: { authorization: `Bearer ${claude}`, "x-naeil-hold": hold.json().holdId },
+      payload: { status: "done" },
+    });
+    expect(report.statusCode).toBe(200);
+    const handoff = await call("GET", "/v1/handoff", { url: `/v1/handoff?taskId=${taskId}` });
+    expect(handoff.statusCode).toBe(200);
+    const text = handoff.json().text;
+    const changes = text.split("## 바뀐 것")[1].split("## 근거")[0];
+    expect(changes).toContain("잡음");
+    expect(changes).toContain("AI가 끝냈다고 보고");
+    expect(changes).not.toMatch(/done-claimed|\bhold\b/);
+    expect(text).toContain("(2026. 11. 16. 12:00 기준, 내일은내일)");
+  });
+
   it("목표(끝나면), 남은 일과 어디까지, 바뀐 것, 근거, 막힌 것. 외부 입력 본문은 빼고 주의 한 줄", async () => {
     const { p, t } = await setup();
     const m = (

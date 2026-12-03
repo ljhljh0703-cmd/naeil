@@ -70,7 +70,7 @@ describe("주소로 열기", () => {
 });
 
 describe("할 일 카드·상세", () => {
-  it("카드 앞면은 상태 모양 + 칩 + 프로젝트 표지와 번호 (골라야 해요는 물음표, 바깥 글은 상세에만)", () => {
+  it("카드 앞면은 상태 모양 + 칩 + 프로젝트 표지와 번호 (골라야 해요는 물음표, 바깥 글은 자료 표시)", () => {
     const c = cardOf(
       ctx({
         tasks: [
@@ -85,7 +85,7 @@ describe("할 일 카드·상세", () => {
       { type: "task", id: task().id },
     );
     expect(c?.mark).toBe("ask");
-    expect(c?.chips?.map((x) => x.label)).toEqual(["오늘 마감"]);
+    expect(c?.chips?.map((x) => x.label)).toEqual(["[자료]", "오늘 마감"]);
     expect(c?.tag).toMatchObject({ label: "내일-7", short: "내일", name: "내일은내일" });
   });
 
@@ -173,7 +173,7 @@ describe("한 일 카드·상세", () => {
   it("누가·언제·무엇을, 대상 할 일 카드가 상세 안에 들어간다", () => {
     const c = cardOf(ctx(), { type: "change", id: "7" });
     expect(c?.title).toBe("「할 일 API 만들기」 상태 변경: 완료");
-    expect(c?.meta).toContain("claude · session-3");
+    expect(c?.meta).toContain("claude / session-3");
     const d = detailOf(ctx(), { type: "change", id: "7" });
     const target = d?.sections.find((s) => s.id === "target");
     expect(target && "items" in target && target.items[0]?.ref).toEqual({

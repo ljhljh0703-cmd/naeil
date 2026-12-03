@@ -54,7 +54,10 @@ it("자동 검사만 실행 결과를 기록하고 재전송, 기록 실패, 이
       recordedAt: "2026-12-04T03:00:00.000Z",
     });
     expect((await post(r)).json()).toEqual(accepted.json());
-    expect((await post({ ...r, result: "fail" })).statusCode).toBe(409);
+    const conflict = await post({ ...r, result: "fail" });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json().type).toMatch(/#verification-conflict$/);
+    expect(await list()).toEqual([accepted.json()]);
     expect(
       store.listChanges({ entityId: id }).filter((c) => c.action === "verification-recorded"),
     ).toHaveLength(1);

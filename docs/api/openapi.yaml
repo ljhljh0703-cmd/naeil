@@ -441,6 +441,7 @@ paths:
       operationId: trashTask
       x-naeil-who: [human, ai]
       summary: 할 일 휴지통으로
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -504,6 +505,7 @@ paths:
       operationId: unblockTask
       x-naeil-who: [human, ai]
       summary: 멈춤 풀기
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -558,6 +560,7 @@ paths:
       operationId: setFixCommit
       x-naeil-who: [human, ai]
       summary: 운영 이슈를 수정한 커밋 기록 또는 해제
+      description: 이미 저장한 커밋을 다시 보내거나 기록이 비어 있을 때 null을 보내면 변경 기록을 더 남기지 않는다.
       parameters:
         - $ref: "#/components/parameters/HoldId"
       requestBody:
@@ -667,7 +670,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: 같은 실행 번호에 다른 기록이 있음
+          description: 같은 실행 번호에 다른 기록이 있음 (verification-conflict)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -686,6 +689,7 @@ paths:
       x-naeil-who: [human, ai]
       summary: 할 일을 잡는다 (M2-2). 서버가 잡기 번호를 발급하고 할 일은 「AI 작업 중」으로 멈춤
       description: |
+        본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
         번호는 이 응답에만 나온다. 잡은 동안 그 할 일을 고치는 AI 요청은 `X-Naeil-Hold` 에 이 번호를 넣어야 한다.
         번호 없이 오거나 다른 번호로 오면 409 `held`, 이미 끝난 잡기 번호로 오면 409 `hold-stale`(늦게 온 옛 요청).
         같은 번호를 넣어 다시 부르면 시간만 늘린다. 잡기는 2시간 동안 쓰지 않으면 저절로 끝나고, 잡은 세션이 고칠 때마다 다시 늘어난다.
@@ -714,6 +718,7 @@ paths:
       operationId: releaseTask
       x-naeil-who: [human, ai]
       summary: 잡은 할 일을 놓는다 (M2-2). 잡기가 없으면 아무것도 안 함(다시 보내도 같음). AI 는 자기 번호로만, 사람은 누구 것이든
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -733,6 +738,7 @@ paths:
       operationId: reviveTask
       x-naeil-who: [human, ai]
       summary: 복원 (휴지통에서 꺼내거나, 끝난 일을 다시 할 일로)
+      description: 본문 없이 요청한다. Content-Type이 application/json이어도 빈 본문을 받는다.
       parameters:
         - $ref: "#/components/parameters/Session"
         - $ref: "#/components/parameters/HoldId"
@@ -1119,8 +1125,10 @@ paths:
       tags: [settings]
       operationId: setSetting
       x-naeil-who: [human, ai]
-      summary: 기능 설정 켜고 끄기. 화면만 숨기고 경계 규칙은 늘 적용. AI 는 이유 한 줄 필수
-      description: 작가가 끈 설정은 작가만 다시 켤 수 있다. AI가 끈 설정은 AI도 다시 켤 수 있다.
+      summary: 기능 설정을 켜거나 끈다
+      description: |
+        화면만 숨기고 경계 규칙은 계속 적용한다. 작가가 끈 설정은 작가만 다시 켤 수 있다.
+        작가 키에서 reason은 선택이다. AI 키에서 켜거나 끄려면 공백을 뺀 이유가 한 글자 이상 있어야 한다. 생략하거나 공백만 보내면 422 reason-required를 반환한다.
       requestBody:
         required: true
         content:
@@ -1131,7 +1139,12 @@ paths:
               additionalProperties: false
               properties:
                 enabled: { type: boolean }
-                reason: { type: string, maxLength: 200, pattern: '^[^\r\n\u2028\u2029]*$' }
+                reason:
+                  type: string
+                  maxLength: 200
+                  pattern: '^[^\r\n\u2028\u2029]*$'
+                  description: 켜거나 끄는 이유 한 줄. AI 키를 쓸 때는 필수이며 작가 키에서는 생략할 수 있다.
+                  examples: ["기록을 확인하는 동안 잠시 끕니다"]
       responses:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }

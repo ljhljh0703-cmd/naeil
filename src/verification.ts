@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import type { ActorKind } from "./db/store.js";
-import { BadInput, Duplicate, Forbidden, RuleViolation } from "./errors.js";
+import { AppError, BadInput, Forbidden, RuleViolation } from "./errors.js";
 
 const FIELDS = `issue_url AS issueUrl, execution_id AS executionId,
   commit_sha AS "commit", result, finished_at AS finishedAt, evidence_url AS evidenceUrl,
@@ -104,7 +104,12 @@ export function receiveVerification(
     ) {
       return previous;
     }
-    throw new Duplicate("같은 실행 번호로 이미 다른 검사 결과를 받았어요");
+    throw new AppError(
+      409,
+      "verification-conflict",
+      "검사 결과 충돌",
+      "같은 실행 번호로 이미 다른 검사 결과를 받았어요",
+    );
   })();
 }
 

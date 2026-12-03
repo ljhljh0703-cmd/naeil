@@ -60,6 +60,24 @@ describe("잡기", () => {
     expect(JSON.stringify(t)).not.toContain(res.json().holdId);
   });
 
+  it("잡기는 JSON 머리말과 빈 본문을 받고 잘못된 JSON은 거절한다", async () => {
+    const headers = {
+      authorization: `Bearer ${keys.claude}`,
+      "content-type": "application/json",
+    };
+    const url = `/v1/tasks/${task}/hold`;
+    const malformed = await app.inject({ method: "POST", url, headers, payload: "{" });
+    expectSpec(malformed, "POST", "/v1/tasks/{taskId}/hold");
+    expect(malformed.statusCode).toBe(400);
+    const got = await app.inject({ method: "POST", url, headers });
+    expectSpec(got, "POST", "/v1/tasks/{taskId}/hold");
+    expect(got.statusCode).toBe(200);
+    expect(got.json()).toMatchObject({ taskId: task, heldBy: "claude" });
+
+    const emptyPatch = await app.inject({ method: "PATCH", url: `/v1/tasks/${task}`, headers });
+    expect(emptyPatch.statusCode).toBe(400);
+  });
+
   it("잡은 세션은 번호를 넣어 고친다. 번호 없이, 다른 번호로는 409 held", async () => {
     const { holdId } = (await hold()).json();
     expect((await patch("claude", { title: "고침" }, holdId)).statusCode).toBe(200);

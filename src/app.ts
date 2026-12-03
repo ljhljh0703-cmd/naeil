@@ -60,6 +60,22 @@ const addFormats = formatsModule.default;
 
 export const TAGLINE = "내 일은 naeil에서";
 
+const TASK_PATH = "/v1/tasks/{taskId}";
+const HOLD_PATH = `${TASK_PATH}/hold`;
+const BLOCK_PATH = `${TASK_PATH}/block`;
+const REVIVE_PATH = `${TASK_PATH}/revive`;
+const EMPTY_JSON_ROUTES = new Set(
+  (
+    [
+      ["POST", HOLD_PATH],
+      ["DELETE", HOLD_PATH],
+      ["DELETE", BLOCK_PATH],
+      ["POST", REVIVE_PATH],
+      ["DELETE", TASK_PATH],
+    ] as const
+  ).map(([method, path]) => `${method} ${toFastifyPath(path)}`),
+);
+
 declare module "fastify" {
   interface FastifyRequest {
     key: KeyInfo | null;
@@ -151,6 +167,17 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
   });
+  // 본문을 쓰지 않는 할 일 동작의 빈 JSON 요청만 예외로 받는다.
+  const parseJson = app.getDefaultJsonParser("error", "error");
+  app.removeContentTypeParser("application/json");
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, done) => {
+    const text = body.toString();
+    if (!text && EMPTY_JSON_ROUTES.has(`${req.method} ${req.routeOptions.url}`)) {
+      return done(null, undefined);
+    }
+    parseJson(req, text, done);
+  });
+
   // 검사기를 둘로 나눈다. 본문(JSON)은 형을 바꾸지 않고 거절하고(123 → "123" 금지),
   // 주소 뒤 조건(?limit=20)과 머리말은 글자로만 오므로 숫자·참거짓으로 바꿔 읽는다.
   const bodyAjv = makeAjv(false);
@@ -462,7 +489,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return sendTask(req, reply, taskId);
   });
 
-  route("DELETE", "/v1/tasks/{taskId}", async (req, reply) => {
+  route("DELETE", TASK_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).trash(req.who, taskId);
     return reply.code(204).send();
@@ -504,26 +531,26 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
     return sendTask(req, reply, taskId);
   });
 
-  route("DELETE", "/v1/tasks/{taskId}/block", async (req, reply) => {
+  route("DELETE", BLOCK_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).unblock(req.who, taskId);
     return sendTask(req, reply, taskId);
   });
 
   // 잡기와 놓기 (M2-2). 번호는 이 응답에만 나온다
-  route("POST", "/v1/tasks/{taskId}/hold", async (req, reply) => {
+  route("POST", HOLD_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     const h = storeFor(req).hold(req.who, taskId);
     return reply.code(200).send({ taskId, ...h });
   });
 
-  route("DELETE", "/v1/tasks/{taskId}/hold", async (req, reply) => {
+  route("DELETE", HOLD_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).release(req.who, taskId);
     return reply.code(204).send();
   });
 
-  route("POST", "/v1/tasks/{taskId}/revive", async (req, reply) => {
+  route("POST", REVIVE_PATH, async (req, reply) => {
     const { taskId } = req.params as { taskId: string };
     storeFor(req).revive(req.who, taskId);
     return sendTask(req, reply, taskId);
