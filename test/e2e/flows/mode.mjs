@@ -1,6 +1,49 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fixture as data } from "../fixture.mjs";
 
 export const fixture = data;
+
+async function checkModeMcp({ base, api, ai, aiKey, setting, taskId }) {
+  const client = new Client({ name: "naeil-mode-e2e", version: "1" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [fileURLToPath(new URL("../../../dist/mcp-server.js", import.meta.url))],
+    env: { NAEIL_URL: base, NAEIL_API_KEY: aiKey, NAEIL_MCP_MODE: "1" },
+  });
+  try {
+    await client.connect(transport);
+    const { tools } = await client.listTools();
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+      "blockTask",
+      "getHandoff",
+      "getMode",
+      "updateTask",
+    ]);
+    const ready = await api("GET", "/v1/mode", undefined, ai);
+    assert.equal(ready.status, 200);
+    assert.ok(ready.json.now?.id);
+    const mode = await client.callTool({ name: "getMode" });
+    assert.notEqual(mode.isError, true);
+    assert.deepEqual(JSON.parse(mode.content[0].text), ready.json);
+
+    assert.equal((await api("PUT", setting, { enabled: false })).status, 200);
+    const off = await client.callTool({ name: "getMode" });
+    const handoff = await client.callTool({ name: "getHandoff", arguments: { taskId } });
+    for (const result of [off, handoff]) {
+      assert.equal(result.isError, true);
+      const problem = JSON.parse(result.content[0].text);
+      assert.equal(problem.status, 422);
+      assert.match(problem.type, /#switch-off$/);
+    }
+    // 일반 인수인계는 열려 있어야 모드 헤더가 빠졌을 때 위 검사가 실패한다.
+    assert.equal((await api("GET", `/v1/handoff?taskId=${taskId}`, undefined, ai)).status, 200);
+  } finally {
+    await client.close();
+  }
+}
 
 export async function run({ page, ok, until, api, base, cli, out }) {
   const pc = await page();
@@ -63,6 +106,8 @@ export async function run({ page, ok, until, api, base, cli, out }) {
       (await api("GET", `/v1/tasks/${task.id}`)).json.progressNote === "꺼진 동안 남긴 기록",
       "모드를 끈 동안 받은 진행 메모가 남음",
     );
+    await checkModeMcp({ base, api, ai, aiKey, setting, taskId: task.id });
+    ok(true, "빌드 MCP 모드의 도구 4개, 상태 응답, 꺼졌을 때 422 확인");
   } finally {
     await Promise.all([pc.ctx.close(), phone.ctx.close()]);
   }
