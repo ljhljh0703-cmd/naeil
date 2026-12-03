@@ -550,6 +550,68 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/tasks/{taskId}/verification:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [tasks]
+      operationId: listVerificationRuns
+      x-naeil-who: [human, ai, ci]
+      summary: 현재 연결한 운영 이슈의 최근 검사 실행 기록 50건
+      responses:
+        "200":
+          description: 검사가 끝난 시각이 최신인 순서의 기록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/VerificationRun" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [tasks]
+      operationId: recordVerificationRun
+      x-naeil-who: [ci]
+      summary: 자동 검사가 끝난 실행의 결과와 커밋을 기록함
+      description: 같은 실행 번호와 같은 결과를 다시 보내면 기존 기록을 돌려준다. 같은 실행 번호의 다른 결과는 409로 거절한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [issueUrl, executionId, commit, result, finishedAt, evidenceUrl]
+              additionalProperties: false
+              properties:
+                issueUrl: { type: string, maxLength: 2048 }
+                executionId: { type: string, maxLength: 160, pattern: '^[A-Za-z0-9][A-Za-z0-9._:/-]*$' }
+                commit: { type: string, pattern: '^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$' }
+                result: { type: string, enum: [pass, fail] }
+                finishedAt: { type: string, format: date-time }
+                evidenceUrl: { type: string, maxLength: 2048 }
+      responses:
+        "200":
+          description: 저장한 실행 기록
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VerificationRun" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: 같은 실행 번호에 다른 기록이 있음
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: 현재 연결한 운영 이슈의 원문 주소와 다름
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
   /v1/tasks/{taskId}/hold:
     parameters:
       - $ref: "#/components/parameters/TaskId"
@@ -1334,6 +1396,18 @@ components:
         answeredBy: { type: [string, "null"] }
         answeredAt: { type: [string, "null"], format: date-time }
         doneCheck: { type: boolean, description: "사람 확인 질문이면 true (M2-1). AI 가 외부 입력 할 일을 완료로 바꾸면 끝내지 않고 이 질문이 생긴다. 첫 선택지 「완료」를 고르면 그때 끝남" }
+    VerificationRun:
+      type: object
+      required: [issueUrl, executionId, commit, result, finishedAt, evidenceUrl, recordedBy, recordedAt]
+      properties:
+        issueUrl: { type: string }
+        executionId: { type: string }
+        commit: { type: string }
+        result: { type: string, enum: [pass, fail] }
+        finishedAt: { type: string, format: date-time }
+        evidenceUrl: { type: string }
+        recordedBy: { type: string }
+        recordedAt: { type: string, format: date-time }
     Setting:
       type: object
       required: [name, label, enabled]
