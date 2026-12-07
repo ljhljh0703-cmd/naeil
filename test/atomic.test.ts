@@ -134,6 +134,7 @@ describe("AI 가 외부 입력 할 일을 끝낼 때: 질문과 기록은 한 �
       title: "외부",
       source: "github",
       sourceRef: "x#1",
+      owner: "ai",
     });
     return { s, id };
   };

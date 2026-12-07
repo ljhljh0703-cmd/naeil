@@ -90,8 +90,8 @@ describe("결정함", () => {
 
   it("열린 질문을 다시 물으면 같은 질문을 고침, 답할 질문 없으면 422, 끝난 일에 묻기 422", async () => {
     const { p, t } = await setup();
-    await ask(t, { question: "하나" });
-    await ask(t, { question: "둘", options: ["가"] });
+    await ask(t, { question: "하나", options: ["가", "나"], recommended: "가" });
+    await ask(t, { question: "둘", options: ["가", "나"], recommended: "나" });
     expect(new Store(db).listDecisions()).toHaveLength(1);
     expect((await getDecision(t)).json().question).toBe("둘");
     await answer(t, { answer: "가" });
@@ -112,11 +112,13 @@ describe("결정함", () => {
     const { t } = await setup();
     db.exec(`CREATE TRIGGER fail_ask BEFORE INSERT ON change_log WHEN NEW.action = 'ask'
              BEGIN SELECT RAISE(ABORT, '기록 저장 실패 주입'); END`);
-    expect((await ask(t, { question: "?" })).statusCode).toBe(500);
+    expect(
+      (await ask(t, { question: "?", options: ["가", "나"], recommended: "가" })).statusCode,
+    ).toBe(500);
     expect(new Store(db).listDecisions()).toEqual([]);
     expect(new Store(db).getTask(t)?.blocked_reason).toBeNull();
     db.exec("DROP TRIGGER fail_ask");
-    await ask(t, { question: "?" });
+    await ask(t, { question: "?", options: ["가", "나"], recommended: "가" });
     db.exec(`CREATE TRIGGER fail_decide BEFORE INSERT ON change_log WHEN NEW.action = 'decide'
              BEGIN SELECT RAISE(ABORT, '기록 저장 실패 주입'); END`);
     expect((await answer(t, { answer: "가" })).statusCode).toBe(500);

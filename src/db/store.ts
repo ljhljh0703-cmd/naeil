@@ -9,6 +9,7 @@ import {
   RuleViolation,
   VersionMismatch,
 } from "../errors.js";
+import { cleanTitle, INBOX, LATER_DAYS, quietDays, sameWork } from "../tidy.js";
 
 export const STATUSES = ["todo", "doing", "done"] as const;
 export const BLOCKED_REASONS = ["my_decision", "ai_working", "external", "tech"] as const;
@@ -280,6 +281,11 @@ const CLEAR_HOLD = "held_by = NULL, hold_id = NULL, hold_expires_at = NULL";
 // 잡기는 이만큼 지나면 저절로 끝난다. 잡은 세션이 그 할 일을 고칠 때마다 다시 늘어난다
 export const HOLD_MS = 2 * 60 * 60 * 1000;
 
+function decisionShaped(options: string[] | undefined, recommended: string | null | undefined) {
+  const opts = (options ?? []).map((o) => o.trim()).filter(Boolean);
+  return new Set(opts).size >= 2 && !!recommended && opts.includes(recommended.trim());
+}
+
 export class Store {
   constructor(
     private db: Database.Database,
@@ -530,11 +536,13 @@ export class Store {
       if (seenCurrent.has(m.project_id)) later.add(m.id);
       else if (open.has(m.id)) seenCurrent.add(m.project_id);
     }
+    const now = new Date(this.now());
+    // 뒤 마일스톤에 든 일, 그리고 14일 손 안 댄 일은 「나중」으로 (작가 2026-12-07)
     const hidden = (t: Task) =>
       t.status !== "done" &&
       t.id !== pinnedId &&
-      t.milestone_id !== null &&
-      later.has(t.milestone_id);
+      ((t.milestone_id !== null && later.has(t.milestone_id)) ||
+        quietDays(t.updated_at, now) >= LATER_DAYS);
     return { tasks: tasks.filter((t) => !hidden(t)), later: tasks.filter(hidden).length };
   }
 
@@ -590,7 +598,7 @@ export class Store {
 
   createTask(
     who: Who,
-    input: {
+    given: {
       projectId: string;
       title: string;
       milestoneId?: string;
@@ -603,10 +611,39 @@ export class Store {
       sourceUrl?: string;
     },
   ): string {
+    let input = given;
     if (!this.getProject(input.projectId))
       throw new BadInput("projectId 에 해당하는 프로젝트가 없음");
     if (input.milestoneId && !this.milestoneInProject(input.milestoneId, input.projectId)) {
       throw new BadInput("milestoneId 가 이 프로젝트의 마일스톤이 아님");
+    }
+    // AI 와 가져오기가 쓴 것은 정리 규칙을 거친다 (작가 2026-12-07). 사람이 쓴 것은 그대로
+    if (norm(who).kind !== "human") {
+      const { title, removed } = cleanTitle(input.title);
+      const body = removed.length
+        ? [input.body, `제목에서 뺀 말: ${removed.join(", ")}`].filter(Boolean).join("\n")
+        : input.body;
+      input = { ...input, title, body };
+      // 같은 프로젝트에 같은 일이 열려 있으면 새로 만들지 않고 그 일에 합친다
+      // 출처 번호가 같은 것은 합치지 않고 「이미 가져온 할 일」로 막는다
+      const sameRef =
+        input.sourceRef !== undefined &&
+        this.findBySource(input.source ?? "direct", input.sourceRef);
+      const twin = sameRef
+        ? undefined
+        : this.listTasks({ projectId: input.projectId }).find(
+            (x) => x.status !== "done" && sameWork(x.title, title),
+          );
+      if (twin) {
+        this.db.transaction(() => {
+          if (input.body && !(twin.body ?? "").includes(input.body)) {
+            const merged = [twin.body, input.body].filter(Boolean).join("\n");
+            this.bump(twin.id, undefined, "body = ?", [merged]);
+          }
+          this.log(who, "task", twin.id, "merge-in", { title: input.title });
+        })();
+        return twin.id;
+      }
     }
     const id = crypto.randomUUID();
     const t = this.now();
@@ -788,6 +825,16 @@ export class Store {
       if (open) {
         throw new RuleViolation("open-decision", "답할 질문이 열려 있음. 질문에 먼저 답해 주세요");
       }
+    }
+    // 작가가 할 일은 작가가 끝낸다. AI 가 끝냈다고 해도 받지 않는다 (작가 2026-12-07)
+    if (
+      patch.status === "done" &&
+      before.status !== "done" &&
+      before.owner === "author" &&
+      before.external_text === 1 &&
+      norm(who).kind === "ai"
+    ) {
+      throw new RuleViolation("author-task", "작가가 할 일은 작가가 끝낸다");
     }
     // 사람 확인 대기 (M2-1, 작가 2026-11-25 「AI로 지시해서 끝내고, 실제 문제는 없는지 직접 검증한다」):
     // AI 가 외부 입력(깃허브, vault, 운영 이슈 등) 할 일을 완료로 바꾸면 끝내지 않고 작가에게 확인을 묻는다
@@ -988,30 +1035,110 @@ export class Store {
   // 이름으로 프로젝트를 찾고, 없으면 만든다 (가져오기 묶음마다 프로젝트 하나)
   // 가져오기용: 출처(sourceKey)로 먼저 찾고, 없으면 이름으로 찾아 출처를 붙인다 (마이그레이션 011).
   // 출처로 찾으니 작가가 이름을 바꿔도 다음 가져오기 때 옛 이름 프로젝트가 새로 생기지 않는다
-  ensureProject(who: Who, name: string, sourceKey?: string): string {
-    if (sourceKey) {
-      const mapped = this.db
-        .prepare(
-          `SELECT p.id FROM project_sources s JOIN projects p ON p.id = s.project_id
-           WHERE s.workspace_id = ? AND s.source_key = ? AND p.deleted_at IS NULL`,
-        )
-        .get(this.workspace, sourceKey) as { id: string } | undefined;
-      if (mapped) return mapped.id;
-    }
+  // create=false (AI 와 가져오기): 등록된 프로젝트가 없으면 새로 만들지 않고 「분류 대기」로 (작가 2026-12-07).
+  // 분류 대기에 묶인 출처는 같은 이름의 프로젝트가 생기면 그 출처의 일을 옮겨 간다 (가져오기 때마다 다시 맞춤)
+  ensureProject(
+    who: Who,
+    name: string,
+    sourceKey?: string,
+    opts: { create?: boolean; source?: string } = {},
+  ): string {
+    const create = opts.create ?? true;
     const found = this.db
       .prepare(
         "SELECT id FROM projects WHERE workspace_id = ? AND name = ? AND deleted_at IS NULL ORDER BY created_at LIMIT 1",
       )
       .get(this.workspace, name) as { id: string } | undefined;
-    const id = found?.id ?? this.createProject(who, name);
     if (sourceKey) {
+      const mapped = this.db
+        .prepare(
+          `SELECT p.id, p.name FROM project_sources s JOIN projects p ON p.id = s.project_id
+           WHERE s.workspace_id = ? AND s.source_key = ? AND p.deleted_at IS NULL`,
+        )
+        .get(this.workspace, sourceKey) as { id: string; name: string } | undefined;
+      if (mapped && !(mapped.name === INBOX && found && found.id !== mapped.id)) return mapped.id;
+      if (mapped && found) {
+        this.db.transaction(() => {
+          if (opts.source) this.moveSource(who, opts.source, mapped.id, found.id);
+          this.mapSource(sourceKey, found.id);
+        })();
+        return found.id;
+      }
+    }
+    const id =
+      found?.id ?? (create || name === INBOX ? this.createProject(who, name) : this.inbox(who));
+    if (sourceKey) this.mapSource(sourceKey, id);
+    return id;
+  }
+
+  private mapSource(sourceKey: string, projectId: string) {
+    this.db
+      .prepare(
+        "INSERT OR REPLACE INTO project_sources (workspace_id, source_key, project_id, created_at) VALUES (?, ?, ?, ?)",
+      )
+      .run(this.workspace, sourceKey, projectId, this.now());
+  }
+
+  // 분류 대기 칸. 없으면 만든다
+  inbox(who: Who): string {
+    return this.inboxId() ?? this.createProject(who, INBOX);
+  }
+
+  inboxId(): string | undefined {
+    return this.findProjectByName(INBOX)?.id;
+  }
+
+  private moveSource(who: Who, source: string, fromId: string, intoId: string) {
+    const rows = this.db
+      .prepare(
+        "SELECT id FROM tasks WHERE workspace_id = ? AND project_id = ? AND source = ? ORDER BY created_at, rowid",
+      )
+      .all(this.workspace, fromId, source) as { id: string }[];
+    for (const r of rows) {
       this.db
         .prepare(
-          "INSERT OR REPLACE INTO project_sources (workspace_id, source_key, project_id, created_at) VALUES (?, ?, ?, ?)",
+          `UPDATE tasks SET project_id = ?, milestone_id = NULL, seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM tasks WHERE project_id = ?)
+           WHERE id = ?`,
         )
-        .run(this.workspace, sourceKey, id, this.now());
+        .run(intoId, intoId, r.id);
+      this.log(who, "task", r.id, "sorted", { into: intoId });
     }
-    return id;
+  }
+
+  // 정리 규칙의 주기 청소 (가져오기 때마다): 분류 대기에서 14일 넘게 안 맞은 일은 휴지통으로,
+  // AI 와 가져오기가 예전에 쓴 지저분한 제목은 정리한 제목으로
+  tidySweep(who: Who): { trashed: number; retitled: number } {
+    const now = new Date(this.now());
+    let trashed = 0;
+    let retitled = 0;
+    const inboxId = this.inboxId();
+    const byMachine = new Set(
+      (
+        this.db
+          .prepare(
+            "SELECT entity_id FROM change_log WHERE workspace_id = ? AND entity = 'task' AND action IN ('create', 'import') AND (actor_kind IS NULL OR actor_kind <> 'human')",
+          )
+          .all(this.workspace) as { entity_id: string }[]
+      ).map((r) => r.entity_id),
+    );
+    for (const t of this.listTasks()) {
+      if (t.status === "done") continue;
+      if (inboxId && t.project_id === inboxId && quietDays(t.updated_at, now) >= LATER_DAYS) {
+        this.trash(who, t.id);
+        trashed++;
+        continue;
+      }
+      if (!byMachine.has(t.id)) continue;
+      const { title } = cleanTitle(t.title);
+      if (title !== t.title) {
+        this.db.transaction(() => {
+          this.bump(t.id, undefined, "title = ?", [title]);
+          this.log(who, "task", t.id, "update", { title });
+        })();
+        retitled++;
+      }
+    }
+    return { trashed, retitled };
   }
 
   // 이 출처가 작가가 휴지통에 넣은 프로젝트에 묶여 있나. 그렇으면 가져오기가 그 출처를 건너뛴다
@@ -1106,6 +1233,8 @@ export class Store {
           milestone: it.milestone ?? null,
         };
         const msId = it.milestone ? this.ensureMilestone(who, projectId, it.milestone) : null;
+        // 화면에 올리는 제목은 정리한 것. 출처와 비교는 원래 제목으로 (작가 2026-12-07)
+        const shownTitle = cleanTitle(it.title).title;
         const t = this.db
           .prepare("SELECT * FROM tasks WHERE workspace_id = ? AND source = ? AND source_ref = ?")
           .get(this.workspace, source, it.ref) as Task | undefined;
@@ -1113,7 +1242,7 @@ export class Store {
           const id = crypto.randomUUID();
           this.insertTask(id, this.now(), {
             projectId,
-            title: it.title,
+            title: shownTitle,
             dueAt: it.dueAt ?? undefined,
             source,
             sourceRef: it.ref,
@@ -1152,7 +1281,11 @@ export class Store {
             if (label) changed[label] = seen[key];
           }
         };
-        field("title", "title", t.title, "title");
+        if (moved("title") && shownTitle !== t.title) {
+          sets.push("title = ?");
+          args.push(shownTitle);
+          changed.title = shownTitle;
+        }
         field("due_at", "due", t.due_at, "due_at");
         field("body", "body", t.body);
         field("source_url", "url", t.source_url ?? null);
@@ -1214,6 +1347,8 @@ export class Store {
   }
 
   private askFromImport(who: Who, taskId: string, it: ImportItem) {
+    // 선택지 2개 이상과 추천이 있어야 작가에게 묻는다 (작가 2026-12-07). 없으면 묻지 않고 일로만 둔다
+    if (!decisionShaped(it.options, it.recommended)) return;
     this.askDecision(who, taskId, {
       question: it.title,
       options: it.options,
@@ -1239,6 +1374,12 @@ export class Store {
     const question = ask.question.trim();
     if (!question) throw new BadInput("질문이 비어 있음");
     const options = [...new Set((ask.options ?? []).map((o) => o.trim()).filter(Boolean))];
+    if (kind === null && norm(who).kind !== "human" && !decisionShaped(options, ask.recommended)) {
+      throw new RuleViolation(
+        "decision-shape",
+        "작가에게 물을 때는 선택지 2개 이상과 그중 추천 하나를 붙인다",
+      );
+    }
     this.db.transaction(() => {
       const t = this.mustTask(taskId);
       this.guardHold(who, t);

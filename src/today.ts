@@ -26,10 +26,21 @@ const RANK = { high: 0, normal: 1, low: 2 } as const;
 
 export function pickNow(
   tasks: Task[],
-  opts: { skipped?: ReadonlySet<string>; pinnedId?: string | null } = {},
+  opts: {
+    skipped?: ReadonlySet<string>;
+    pinnedId?: string | null;
+    // 분류 대기 칸의 일은 지금 할 것이 되지 않는다
+    inboxId?: string;
+  } = {},
 ): Task | null {
   // AI 담당(가져온 깃허브 이슈 등)은 후보에서 뺀다 (작가 결정 2026-11-13 「AI 몫으로」)
-  const mine = tasks.filter((t) => open(t) && !t.blocked_reason && t.owner !== "ai");
+  const mine = tasks.filter(
+    (t) =>
+      open(t) &&
+      !t.blocked_reason &&
+      t.owner !== "ai" &&
+      (opts.inboxId === undefined || t.project_id !== opts.inboxId),
+  );
   const pinned = mine.find((t) => t.id === opts.pinnedId);
   if (pinned) return pinned;
   const rest = mine.filter((t) => !opts.skipped?.has(t.id));

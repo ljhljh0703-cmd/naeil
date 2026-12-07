@@ -33,6 +33,7 @@ const deps = { fetch: fakeFetch, now: () => new Date("2026-11-25T03:00:00Z") };
 describe("가져오기는 프로젝트를 출처로 찾는다", () => {
   it("이름을 바꿔도 다음 가져오기 때 옛 이름 프로젝트가 새로 생기지 않는다", async () => {
     const config = { sources: [{ type: "github" as const, repo: "o/r" }] };
+    s.createProject(me, "o/r");
     await runImport(s, config, deps);
     expect(projects()).toEqual(["o/r"]);
     s.updateProject(me, s.listProjects()[0]?.id as string, { name: "젤리 패닉" });
@@ -63,6 +64,7 @@ describe("가져오기는 프로젝트를 출처로 찾는다", () => {
 
   it("휴지통에 넣은 프로젝트의 출처는 가져오기가 건너뜀, 되살리면 다시 가져옴", async () => {
     const config = { sources: [{ type: "github" as const, repo: "o/r" }] };
+    s.createProject(me, "o/r");
     await runImport(s, config, deps);
     const id = s.listProjects()[0]?.id as string;
     s.trashProject(me, id);
@@ -115,7 +117,13 @@ describe("프로젝트 합치기", () => {
 describe("사람이 끝낼 때 열린 질문", () => {
   const ext = () => {
     const p = s.createProject(me, "p");
-    return s.createTask(me, { projectId: p, title: "외부", source: "github", sourceRef: "o/r#1" });
+    return s.createTask(me, {
+      projectId: p,
+      title: "외부",
+      source: "github",
+      sourceRef: "o/r#1",
+      owner: "ai",
+    });
   };
 
   it("사람 확인 질문이 열려 있으면 「완료」로 답한 것으로 보고 끝낸다", () => {
@@ -131,7 +139,7 @@ describe("사람이 끝낼 때 열린 질문", () => {
 
   it("다른 질문이 열려 있으면 거절해 질문이 열린 채 남지 않게 한다", () => {
     const id = ext();
-    s.askDecision(ai, id, { question: "어느 쪽?", options: ["가", "나"] });
+    s.askDecision(ai, id, { question: "어느 쪽?", options: ["가", "나"], recommended: "가" });
     expect(() => s.updateTask(me, id, { status: "done" })).toThrow(/질문/);
     expect(s.getTask(id)?.status).toBe("todo");
   });
