@@ -85,7 +85,11 @@ export function buildToday(s: Store, day: string, now: Date) {
   const state = s.getDay(day);
   const { tasks, later } = s.todayTasks(state.pinnedTaskId);
   const shown = new Set(tasks.map((t) => t.id));
-  const pick = pickNow(tasks, { skipped: new Set(state.skipped), pinnedId: state.pinnedTaskId });
+  const pick = pickNow(tasks, {
+    skipped: new Set(state.skipped),
+    pinnedId: state.pinnedTaskId,
+    inboxId: s.inboxId(),
+  });
   return {
     day,
     now: pick ? toTask(pick) : null,

@@ -55,6 +55,8 @@ const base = [
 beforeEach(() => {
   db = openDb(":memory:");
   store = new Store(db, "me", now);
+  // 가져오기는 등록된 프로젝트에만 넣는다 (없으면 분류 대기). 시험 출처의 프로젝트를 미리 등록
+  store.createProject("author", "vault 유지보수");
   dir = mkdtempSync(join(tmpdir(), "naeil-import-"));
 });
 
@@ -115,7 +117,7 @@ describe("가져오기", () => {
 
   it("두 번 돌려도 그대로, 출처에서 바뀐 것만 고침 (끝남, 이름, 다시 열림)", async () => {
     const path = writeLedger(base);
-    const cfg = { sources: [{ type: "vault-json" as const, path }] };
+    const cfg = { sources: [{ type: "vault-json" as const, path, project: "vault 유지보수" }] };
     await runImport(store, cfg, deps);
     const again = await runImport(store, cfg, deps);
     expect(again.sources[0]?.result).toMatchObject({ created: 0, updated: 0, same: 3 });
@@ -223,6 +225,8 @@ describe("깃허브 이슈 (AI 담당)", () => {
     ]);
     const f = fake([open]);
     const cfg = { sources: [{ type: "github" as const, repo: "o/r" }] };
+    store.trashProject("author", (store.findProjectByName("vault 유지보수") as { id: string }).id);
+    store.createProject("author", "o/r");
     const first = await runImport(store, cfg, { fetch: f, now });
     expect(first.sources[0]?.result?.created).toBe(1);
     const t = store.findBySource("github", "o/r#1");
@@ -379,6 +383,7 @@ describe("오늘 요약", () => {
   it("지금 할 것, 내가 정할 것, 마감, 하는 중, AI 담당과 요청 모양을 씀", async () => {
     const path = writeLedger(base);
     const sheet = join(dir, "naeil-today.md");
+    store.createProject("author", "vault-maintenance");
     const out = await runImport(
       store,
       { sources: [{ type: "vault-json", path }], todaySheet: sheet },

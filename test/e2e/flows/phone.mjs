@@ -5,7 +5,7 @@ export async function run({ page, ok, api, base }) {
   const plain = base.replace("127.0.0.1", "naeil-phone.test");
   const { ctx, p } = await page({ width: 390, height: 844 });
   await p.goto(plain);
-  await p.getByText("할 일 넣기").waitFor();
+  await p.getByPlaceholder("+ 할 일 넣기").waitFor();
   const env = await p.evaluate(() => ({
     secure: window.isSecureContext,
     uuid: typeof crypto.randomUUID,

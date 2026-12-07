@@ -90,12 +90,15 @@ export async function run({ page, ok, until, base, out }) {
   await p.locator(".detail.full button.icon").last().click();
 
   // 카드 안 버튼은 카드 열기와 따로: 지금 할 것을 「내 결정 대기」로, 그 카드의 「정했음」
-  await p.locator(".hero button", { hasText: "내가 정할 게 있음" }).click();
-  await p.waitForSelector("#decide-title + ul .card-action");
-  await p.locator("#decide-title + ul .card-action").first().click();
+  await p.locator(".hero .more summary").click();
+  await p.locator(".hero button", { hasText: "정할 게 있어 멈춤" }).click();
+  await p.waitForSelector(".asks .opts button");
+  await p.locator(".asks .opts button", { hasText: "정했음" }).first().click();
   ok(
-    await until(async () => (await p.locator("#decide-title + ul .card-action").count()) === 0),
-    "「정했음」을 누르면 내가 정할 것 칸에서 빠짐",
+    await until(
+      async () => (await p.locator(".asks .opts button", { hasText: "정했음" }).count()) === 0,
+    ),
+    "「정했음」을 누르면 골라야 해요 칸에서 빠짐",
   );
   ok((await p.locator(".detail").count()) === 0, "카드 안 버튼을 눌러도 상세가 열리지 않음");
 

@@ -213,7 +213,12 @@ describe("같은 요청 두 번 막기", () => {
       body: { projectId: p, title: "각자" },
     };
     await call("POST", "/v1/tasks", opts);
-    await call("POST", "/v1/tasks", { ...opts, key: claudeKey });
+    // 다른 키(AI)는 같은 열쇠여도 따로 처리. 같은 제목이면 정리 규칙이 합치므로 제목만 다르게
+    await call("POST", "/v1/tasks", {
+      ...opts,
+      body: { projectId: p, title: "따로 센 것" },
+      key: claudeKey,
+    });
     const list = await call("GET", "/v1/tasks");
     expect(list.json().items).toHaveLength(2);
   });

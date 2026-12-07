@@ -26,6 +26,8 @@ export const ACTION: Record<string, string> = {
   hold: "잡음",
   release: "놓음",
   merge: "합침",
+  "merge-in": "같은 일에 합침",
+  sorted: "제자리로 옮김",
 };
 
 // 가져오기 기록 한 줄의 「무엇이 바뀌었나」 (M1-3)
@@ -64,5 +66,12 @@ export const dayOf = (iso: string) => dayFmt.format(new Date(iso));
 
 export const dLabel = (n: number) => (n === 0 ? "오늘 마감" : n > 0 ? `D-${n}` : `${-n}일 지남`);
 
-export const whoOf = (actor: string, session: string | null) =>
-  session ? `${actor} · ${session}` : actor;
+// 누가 했나는 「나」 「AI」 「가져옴」 셋만. 도구 이름과 세션 번호는 화면에 내지 않는다 (작가 2026-12-07 「세션 번호 보이는 것도 열받아」)
+export const whoOf = (c: { actor: string; actorKind?: string | null }) =>
+  c.actorKind === "human"
+    ? "나"
+    : c.actorKind === "ai"
+      ? "AI"
+      : c.actor === "import"
+        ? "가져옴"
+        : "AI";

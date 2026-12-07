@@ -47,6 +47,8 @@ export type CardModel = {
   chips?: Chip[]; // 3개까지
   meta?: string;
   quickAction?: Action;
+  // 손 안 댄 지 7일 넘은 열린 일 (흐리게 보임, 작가 선택 2026-12-07)
+  quiet?: boolean;
 };
 
 export type DetailModel = {
@@ -203,9 +205,7 @@ function decisionSections(ctx: Ctx, t: ApiTask): Section[] {
         kind: "body",
         title: "정할 것",
         text: ask.question,
-        note: [ask.basis ? `근거: ${ask.basis}` : "", `물은 쪽: ${ask.askedBy}`]
-          .filter(Boolean)
-          .join(" · "),
+        note: ask.basis ? `근거: ${ask.basis}` : undefined,
       },
       {
         id: "decision-actions",
@@ -280,6 +280,8 @@ registerItemType<ApiTask>("task", {
     mark: markOf(t),
     status: { label: STATUS[t.status], tone: statusTone[t.status] },
     chips: taskChips(t, ctx),
+    quiet:
+      t.status !== "done" && ctx.now.getTime() - Date.parse(t.updatedAt) >= 7 * 24 * 60 * 60 * 1000,
   }),
   detail: (t, ctx) => {
     const actions: Action[] = [];
@@ -361,7 +363,7 @@ registerItemType<ApiTask>("task", {
           fields: [
             { label: "마일스톤", value: milestoneOf(ctx, t.milestoneId)?.name ?? null },
             { label: "멈춘 이유", value: t.blockedReason ? BLOCKED[t.blockedReason] : null },
-            { label: "잡은 세션", value: t.heldBy },
+            { label: "AI 가 하는 중", value: t.heldBy ? "예" : null },
             {
               label: "마감",
               value: t.dueAt ? `${dayOf(t.dueAt)} (${dLabel(dDay(t.dueAt, ctx.now))})` : null,
@@ -400,7 +402,7 @@ registerItemType<ApiTask>("task", {
           title: "바뀐 기록",
           events: ctx.changes
             .filter((c) => c.entity === "task" && c.entityId === t.id)
-            .map((c) => ({ at: c.at, who: whoOf(c.actor, c.session), text: changeText(c) })),
+            .map((c) => ({ at: c.at, who: whoOf(c), text: changeText(c) })),
         },
       ],
     };
@@ -484,7 +486,7 @@ registerItemType<Change>("change", {
     ref: { type: "change", id: String(c.id) },
     title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
     tag: changeTag(c, ctx),
-    meta: `${timeOf(c.at)} · ${whoOf(c.actor, c.session)}`,
+    meta: timeOf(c.at),
   }),
   detail: (c, ctx) => {
     const targetRef: ItemRef | null =
@@ -496,15 +498,14 @@ registerItemType<Change>("change", {
     }));
     return {
       title: `「${changeTarget(c, ctx)}」 ${changeText(c)}`,
-      meta: `${timeOf(c.at)} · ${whoOf(c.actor, c.session)}`,
+      meta: `${timeOf(c.at)} · ${whoOf(c)}`,
       sections: [
         {
           id: "who",
           kind: "fields",
           fields: [
             { label: "언제", value: timeOf(c.at) },
-            { label: "누가", value: c.actor },
-            { label: "세션", value: c.session },
+            { label: "누가", value: whoOf(c) },
             { label: "한 일", value: ACTION[c.action] ?? c.action },
           ],
         },
@@ -615,7 +616,7 @@ registerItemType<Milestone>("milestone", {
           title: "바뀐 기록",
           events: ctx.changes
             .filter((c) => c.entity === "milestone" && c.entityId === m.id)
-            .map((c) => ({ at: c.at, who: whoOf(c.actor, c.session), text: changeText(c) })),
+            .map((c) => ({ at: c.at, who: whoOf(c), text: changeText(c) })),
         },
       ],
     };

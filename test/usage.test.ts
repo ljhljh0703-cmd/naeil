@@ -64,6 +64,8 @@ describe("날짜별 사용 기록", () => {
     ).json().id;
     await call("PUT", "/v1/tasks/{taskId}/decision", `/v1/tasks/${t}/decision`, claude, {
       question: "?",
+      options: ["응", "아니"],
+      recommended: "응",
     });
     await call(
       "POST",

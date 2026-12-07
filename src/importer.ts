@@ -156,6 +156,7 @@ export async function runImport(
   inbox: InboxReport[];
   sheet?: string;
   handoffs?: string[];
+  tidy?: { trashed: number; retitled: number };
 }> {
   const inbox = config.inbox ? processInbox(store, config.inbox, deps.now) : [];
   const sources: SourceReport[] = [];
@@ -194,7 +195,7 @@ export async function runImport(
         sources.push({ source, project, result });
         continue;
       }
-      const projectId = store.ensureProject(IMPORTER, project, key);
+      const projectId = store.ensureProject(IMPORTER, project, key, { create: false, source });
       sources.push({
         source,
         project,
@@ -204,6 +205,8 @@ export async function runImport(
       sources.push({ source, project, error: (err as Error).message });
     }
   }
+  // 정리 규칙의 주기 청소: 분류 대기에서 오래 안 맞은 일 치우기, 예전 지저분한 제목 고치기
+  const tidy = store.tidySweep(IMPORTER);
   let sheet: string | undefined;
   if (config.todaySheet) {
     writeFileSync(config.todaySheet, todaySheet(store, deps.now()));
@@ -231,7 +234,7 @@ export async function runImport(
       handoffs.push(file);
     }
   }
-  return { sources, inbox, sheet, handoffs };
+  return { sources, inbox, sheet, handoffs, tidy };
 }
 
 // ── vault 요청함: 클라우드 세션의 요청 ──
@@ -302,7 +305,9 @@ function applyRequest(store: Store, req: Record<string, unknown>, file: string):
   if (kind === "새 할 일") {
     const title = str(req.제목);
     if (!title) throw new Error("제목이 없음");
-    const projectId = store.ensureProject(who, str(req.프로젝트) ?? "받은 일");
+    const projectId = store.ensureProject(who, str(req.프로젝트) ?? "", undefined, {
+      create: false,
+    });
     const due = str(req.마감);
     const id = store.createTask(who, {
       projectId,
@@ -348,7 +353,11 @@ export function todaySheet(store: Store, now: Date): string {
   const day = kstDate(now);
   const state = store.getDay(day);
   const { tasks, later } = store.todayTasks(state.pinnedTaskId);
-  const pick = pickNow(tasks, { skipped: new Set(state.skipped), pinnedId: state.pinnedTaskId });
+  const pick = pickNow(tasks, {
+    skipped: new Set(state.skipped),
+    pinnedId: state.pinnedTaskId,
+    inboxId: store.inboxId(),
+  });
   const projects = new Map(store.listProjects().map((p) => [p.id, p.name]));
   const line = (t: Task) => {
     const bits = [projects.get(t.project_id) ?? "", t.due_at ? dLabel(dDay(t.due_at, now)) : ""]

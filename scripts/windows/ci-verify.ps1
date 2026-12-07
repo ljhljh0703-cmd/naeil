@@ -81,6 +81,12 @@ $ledger = '{"출처":"vault-maintenance","할일":[{"번호":"vm-1","제목":"�
 [System.IO.File]::WriteAllText((Join-Path $vault 'naeil-source.json'), $ledger, (New-Object System.Text.UTF8Encoding $false))
 $cfg = @{ sources = @(@{ type = 'vault-json'; path = (Join-Path $vault 'naeil-source.json'); project = 'vault 유지보수' }); todaySheet = (Join-Path $vault 'naeil-today.md'); inbox = (Join-Path $vault 'inbox') } | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText((Join-Path $AppHome 'import.json'), $cfg, (New-Object System.Text.UTF8Encoding $false))
+# 가져오기는 등록된 프로젝트에만 넣는다 (없으면 분류 대기, 0.12.0). 서버 명령으로 먼저 등록
+$env:NAEIL_DB = $Db
+Invoke-Quiet { & node (Join-Path $Current 'dist\cli\project.js') add 'vault 유지보수' } | Out-Null
+$added = $LASTEXITCODE
+Remove-Item Env:NAEIL_DB
+Check '서버 명령으로 프로젝트 등록' ($added -eq 0) "결과 $added"
 Start-ScheduledTask -TaskName $TaskImport
 $end = (Get-Date).AddSeconds(60)
 do { Start-Sleep -Seconds 2; $ii = Get-ScheduledTaskInfo -TaskName $TaskImport; $is = (Get-ScheduledTask -TaskName $TaskImport).State } while ((Get-Date) -lt $end -and $is -eq 'Running')

@@ -118,6 +118,7 @@ describe("사람 확인 대기", () => {
         title: "깃허브에서 온 일",
         source: "github",
         sourceRef: "x#1",
+        owner: "ai",
       })
     ).json().id as string;
 
@@ -177,6 +178,7 @@ describe("사람 확인 대기", () => {
     await call("claude", "PUT", `/v1/tasks/${task}/decision`, {
       question: "어느 쪽?",
       options: ["가", "나"],
+      recommended: "가",
     });
     const res = await call("claude", "PATCH", `/v1/tasks/${task}`, { status: "done" });
     expect(res.statusCode).toBe(422);

@@ -18,11 +18,14 @@ export async function run({ page, ok, until, api, base, cli }) {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
   await p.goto(base);
   await p.waitForSelector(".hero");
-  const pick = p.getByRole("button", { name: "「이름 바꾸기」 고르기" });
-  ok(await until(async () => (await pick.count()) === 1), "내가 정할 것 카드에 「고르기」");
-  if ((await pick.count()) !== 1)
-    console.log("DBG", (await p.locator("main").textContent()).replace(/\s+/g, " ").slice(0, 900));
-  await pick.click();
+  // 오늘 화면 「골라야 해요」: 질문과 선택지 버튼이 바로 보이고, 추천이 강조됨 (0.12.0)
+  const ask = p.locator(".ask", { hasText: "이름 바꾸기를 목록에서도 할까" });
+  ok(await until(async () => (await ask.count()) === 1), "골라야 해요 칸에 질문");
+  ok(
+    (await ask.locator(".opts button.primary").textContent()).includes("상세에서만"),
+    "추천 선택지가 강조됨",
+  );
+  await ask.locator(".ask-q").click();
   await p.waitForSelector(".detail #detail-title");
   ok(
     (await p.locator(".detail").textContent()).includes("이름 바꾸기를 목록에서도 할까"),

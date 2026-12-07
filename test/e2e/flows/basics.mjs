@@ -17,14 +17,14 @@ export async function run({ page, ok, api, until, base, out }) {
     await p.screenshot({ path: `${out}/basics-offline.png` });
     await p.unroute("**/v1/**");
     await p.getByRole("button", { name: "다시 시도" }).click();
-    await p.getByText("할 일 넣기").waitFor();
+    await p.getByPlaceholder("+ 할 일 넣기").waitFor();
     ok((await p.getByRole("alert").count()) === 0, "다시 시도 → 안내가 사라지고 화면이 뜸");
     await ctx.close();
   }
 
   const { ctx, p } = await page();
   await p.goto(base);
-  await p.getByText("할 일 넣기").waitFor();
+  await p.getByPlaceholder("+ 할 일 넣기").waitFor();
 
   // 2. 프로젝트와 작업 만들기 (응답만 잃어버린 다시 시도 포함)
   await p.getByLabel("할 일", { exact: true }).fill("첫 작업");
@@ -60,9 +60,10 @@ export async function run({ page, ok, api, until, base, out }) {
     await until(async () => (await p.locator(".hero .ptag").textContent()) === "S1-1"),
     "지금 할 것에 표지와 번호 「S1-1」",
   );
+  await p.getByRole("button", { name: /할 일 전체/ }).click();
   ok(
-    await until(async () => (await p.locator(".group-head").count()) > 0),
-    "목록이 프로젝트별로 묶임 (기본 켬)",
+    await until(async () => (await p.locator(".all-list .group-head").count()) > 0),
+    "할 일 전체는 프로젝트별로 묶임",
   );
 
   // 3. 이름 바꾸기
@@ -103,7 +104,7 @@ export async function run({ page, ok, api, until, base, out }) {
   await ctx.close();
   const again = await page();
   await again.p.goto(base);
-  await again.p.getByText("할 일 넣기").waitFor();
+  await again.p.getByPlaceholder("+ 할 일 넣기").waitFor();
   ok((await again.p.getByText("이름 바꾼 작업").count()) > 0, "앱을 새로 열어도 그대로");
   await again.ctx.close();
 
