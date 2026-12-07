@@ -37,6 +37,8 @@ export async function run({ page, ok, until, api, base, cli, work }) {
       inbox,
     }),
   );
+  // 가져오기는 등록된 프로젝트에만 넣는다 (없으면 분류 대기, 0.12.0)
+  await api("POST", "/v1/projects", { name: "vault 유지보수" });
   const first = cli("import.js", [], { NAEIL_IMPORT_CONFIG: join(work, "import.json") });
   ok(
     first.status === 0 && first.stdout.includes("새로 3"),
@@ -82,12 +84,25 @@ export async function run({ page, ok, until, api, base, cli, work }) {
     }),
   );
   const second = cli("import.js", [], { NAEIL_IMPORT_CONFIG: join(work, "import.json") });
-  ok(second.status === 0, `두 번째 가져오기 (${second.stdout.trim().split("\n").join(" / ")})`);
+  const out = second.stdout.trim().split("\n").join(" / ");
+  // 거절된 요청이 있으면 명령은 0 이 아닌 값으로 끝난다. 새 할 일 요청은 처리됨
+  ok(out.includes("처리 새 할 일"), `두 번째 가져오기 (${out})`);
+  ok(
+    out.includes("작가가 할 일은 작가가 끝낸다"),
+    "요청함으로 AI 가 작가 몫 일을 끝내려 하면 거절 (0.12.0)",
+  );
   await p.reload();
   await p.waitForSelector(".hero");
   ok(
-    await until(async () => (await p.locator(".hero h2").textContent()).includes("세션이 넣은 일")),
-    "요청함의 요청: 끝낸 일은 빠지고 세션이 넣은 일이 지금 할 것으로",
+    (await p.locator(".hero h2").textContent()).includes("지도 새로 고침"),
+    "작가 몫 일은 지금 할 것에 그대로",
+  );
+  await p.getByRole("button", { name: /할 일 전체/ }).click();
+  ok(
+    await until(async () =>
+      (await p.locator(".all-list").textContent()).includes("세션이 넣은 일"),
+    ),
+    "요청함의 새 할 일이 등록된 프로젝트에 들어감",
   );
   const changes = (await api("GET", "/v1/changes?actorKind=ai")).json.items;
   ok(
@@ -96,7 +111,6 @@ export async function run({ page, ok, until, api, base, cli, work }) {
   );
 
   // AI 담당 표시 (전체 보기)
-  await p.getByRole("button", { name: /할 일 전체/ }).click();
   ok(
     await until(async () =>
       (await p.locator(".item-card", { hasText: "부산물 조사" }).textContent()).includes("AI 담당"),

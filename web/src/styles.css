@@ -1246,3 +1246,189 @@ div.error {
 .short-input {
   width: 6em;
 }
+
+/* 오늘 화면 0.12 (작가 2026-12-07 「눈에 잘 안 띄고, 내 무의식을 활용하지 못해」, 정보 최소 2026-12-03)
+ * 눈이 가는 순서를 무게로만 만든다: 지금 할 것(강조색 면) → 골라야 해요(따뜻한 면) → 곧 마감 → 나머지(옅게) */
+:root {
+  --warm: #fff3e0;
+  --warm-ink: #8a4b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warm: #2e2414;
+    --warm-ink: #f0b964;
+  }
+}
+
+.today-main > .hero:not(.focus) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.today-main > .hero:not(.focus) .label,
+.today-main > .hero:not(.focus) .meta,
+.today-main > .hero:not(.focus) .now-link {
+  color: var(--on-accent);
+}
+.today-main > .hero:not(.focus) .label {
+  opacity: 0.8;
+}
+.today-main > .hero:not(.focus) .ptag,
+.today-main > .hero:not(.focus) .chip {
+  background: rgb(255 255 255 / 0.16);
+  color: var(--on-accent);
+}
+.today-main > .hero:not(.focus) .now {
+  font-size: 34px;
+}
+.today-main > .hero:not(.focus) button.primary.big {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+.today-main > .hero:not(.focus) button.ghost,
+.today-main > .hero:not(.focus) summary {
+  color: var(--on-accent);
+  opacity: 0.85;
+}
+.today-main > .hero.empty {
+  background: var(--card);
+  color: var(--ink);
+}
+
+button.big {
+  min-height: 52px;
+  padding: var(--s3) var(--s6);
+  font-size: var(--t-title);
+}
+
+.more {
+  position: relative;
+}
+.hero .row {
+  align-items: center;
+}
+.more summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  list-style: none;
+  cursor: pointer;
+  padding: 0 var(--s3);
+  font-weight: 700;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more-body {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  display: grid;
+  gap: var(--s1);
+  min-width: 180px;
+  padding: var(--s2);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.more-body button {
+  text-align: left;
+  color: var(--ink);
+}
+
+.ask-card {
+  background: var(--warm);
+}
+.ask-card .label {
+  color: var(--warm-ink);
+}
+.asks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s5);
+}
+.ask-q {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  min-height: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--t-title);
+  font-weight: 700;
+  text-align: left;
+}
+.ask-basis {
+  margin: var(--s1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.opts button {
+  background: var(--card);
+}
+.opts button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.rec {
+  margin-left: var(--s2);
+  font-size: var(--t-meta);
+  opacity: 0.8;
+}
+
+.soon {
+  padding: 0 var(--s5);
+}
+
+.add-card {
+  padding: 0 var(--s5);
+}
+.add-card .add:not(.open) {
+  grid-template-columns: 1fr;
+}
+.add-card input[aria-label="할 일"] {
+  background: transparent;
+  border-style: dashed;
+}
+
+.quiet-zone {
+  padding: 0 var(--s5);
+  color: var(--ink-3);
+}
+.quiet-zone .label {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.quiet-zone .item-card .card-link {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.quiet-links {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.quiet-links button {
+  color: var(--ink-3);
+}
+
+/* 손 안 댄 지 7일 넘은 일은 흐리게 */
+.item-card.quiet {
+  opacity: 0.45;
+}
+.today-main > .hero:not(.focus) .more-body button {
+  color: var(--ink);
+  opacity: 1;
+}

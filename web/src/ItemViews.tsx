@@ -37,7 +37,10 @@ export function ItemCard({
     onOpen(card.ref, list, e.currentTarget);
   };
   return (
-    <li className={`item-card ${selected ? "selected" : ""}`} data-ref={refKey(card.ref)}>
+    <li
+      className={`item-card ${selected ? "selected" : ""} ${card.quiet ? "quiet" : ""}`}
+      data-ref={refKey(card.ref)}
+    >
       <a
         className="card-link"
         href={hrefFor(card.ref)}

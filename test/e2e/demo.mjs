@@ -78,20 +78,14 @@ try {
       ),
       `${label}: 시연판 띠`,
     );
-    const pick = p.getByRole("button", { name: /고르기/ }).first();
-    ok(await until(async () => (await pick.count()) === 1), `${label}: 내가 정할 것에 예시 질문`);
-    await pick.click();
-    await p
-      .getByRole("button", { name: /\(추천\)/ })
-      .first()
-      .click();
+    const asks = p.locator(".ask");
+    ok(await until(async () => (await asks.count()) > 0), `${label}: 골라야 해요에 예시 질문`);
+    const n = await asks.count();
+    await asks.first().locator(".opts button.primary").click();
     ok(
-      await until(async () => (await p.locator(".detail").textContent()).includes("고른 답")),
-      `${label}: 고르면 답이 남음`,
+      await until(async () => (await asks.count()) === n - 1),
+      `${label}: 추천 버튼 한 번으로 고르면 칸에서 빠짐`,
     );
-    // 폰에서는 상세가 화면을 덮으므로 뒤로 가기로 닫는다
-    await p.goBack();
-    await until(async () => (await p.locator(".detail").count()) === 0);
     await p.locator(".usage summary").click();
     ok(
       await until(async () => (await p.locator(".usage li").count()) === 7),
@@ -100,13 +94,10 @@ try {
     await p
       .screenshot({ path: join(out, `demo-${label}.png`), fullPage: true, timeout: 15000 })
       .catch(() => {});
-    const before = await p.getByRole("button", { name: /고르기/ }).count();
+    const before = await asks.count();
     await p.reload();
     await p.waitForSelector(".hero");
-    ok(
-      await until(async () => (await p.getByRole("button", { name: /고르기/ }).count()) > before),
-      `${label}: 새로 고치면 처음 자료로`,
-    );
+    ok(await until(async () => (await asks.count()) > before), `${label}: 새로 고치면 처음 자료로`);
     ok(api.length === 0, `${label}: 바깥 서버로 나가는 요청 없음`);
     ok(errors.length === 0, `${label}: 화면 오류 없음 ${errors.slice(0, 2).join(" | ")}`);
     await p.close();

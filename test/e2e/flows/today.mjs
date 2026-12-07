@@ -9,13 +9,14 @@ export async function run({ page, ok, until, api, base }) {
   await one.p.goto(base);
   await one.p.waitForSelector(".hero");
   const first = await heroTitle(one.p);
-  await one.p.getByRole("button", { name: "건너뛰기" }).click();
+  await one.p.getByRole("button", { name: "다음에" }).click();
   ok(
     await until(async () => (await heroTitle(one.p)) !== first),
     "건너뛰면 다음 할 일이 지금 할 것으로",
   );
   const second = await heroTitle(one.p);
-  await one.p.getByRole("button", { name: "오늘 할 일" }).click();
+  await one.p.locator(".hero .more summary").click();
+  await one.p.getByRole("button", { name: "오늘 꼭 할 일로" }).click();
   ok(
     await until(async () =>
       (await one.p.locator(".hero .chip").allTextContents()).includes("오늘 할 일"),
@@ -37,7 +38,7 @@ export async function run({ page, ok, until, api, base }) {
   ok(today.now?.title === second && today.skipped.length === 1, "AI 도구가 읽는 오늘도 같음");
 
   // 다른 기기에서 고정한 일을 건너뛰면 고정도 풀리고, 처음 기기도 새로 불러오면 같은 것
-  await two.p.getByRole("button", { name: "건너뛰기" }).click();
+  await two.p.getByRole("button", { name: "다음에" }).click();
   ok(
     await until(async () => {
       const t = (await api("GET", "/v1/today")).json;

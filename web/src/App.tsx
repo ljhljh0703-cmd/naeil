@@ -14,7 +14,7 @@ import {
 } from "./api.js";
 import { isDemo } from "./demo-hook.js";
 import { type ActFn, CardList, DetailPanel, type OpenFn, TagChip } from "./ItemViews.js";
-import { CATEGORIES, CategoryIcon, StatusMark } from "./icons.js";
+import { CATEGORIES, CategoryIcon } from "./icons.js";
 import { newKey } from "./ids.js";
 import {
   type Action,
@@ -128,8 +128,6 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  // 오늘 화면 목록을 프로젝트별로 묶기 (0.9.0). 기본 켬
-  const [grouped, setGrouped] = useState(() => load("naeil.grouped", true));
   const [mode, setModeState] = useState<Mode>(() => load<Mode>("naeil.mode", "board"));
   const [open, setOpen] = useState(readUrl);
   const [openList, setOpenList] = useState<ItemRef[]>([]);
@@ -499,7 +497,6 @@ export function App() {
       </h2>
       <p className="meta">
         {nowTag && <TagChip tag={nowTag} />}
-        {nowTag?.name}
         {current.status === "doing" && <span className="chip tone-info">진행 중</span>}
         {current.dueAt && <span className="chip">{dLabel(dDay(current.dueAt, now))}</span>}
         {day.pinned === current.id && <span className="chip">오늘 할 일</span>}
@@ -508,7 +505,7 @@ export function App() {
         {current.status === "todo" ? (
           <button
             type="button"
-            className="primary"
+            className="primary big"
             onClick={() => void run(() => api.setStatus(current.id, "doing"))}
           >
             시작
@@ -516,14 +513,15 @@ export function App() {
         ) : (
           <button
             type="button"
-            className="primary"
+            className="primary big"
             onClick={() => void run(() => api.setStatus(current.id, "done"))}
           >
-            완료
+            끝냈어요
           </button>
         )}
         <button
           type="button"
+          className="ghost"
           onClick={() =>
             day.save({
               skipped: [...day.skipped, current.id],
@@ -531,26 +529,35 @@ export function App() {
             })
           }
         >
-          건너뛰기
+          다음에
         </button>
-        {day.pinned !== current.id && (
-          <button type="button" onClick={() => day.save({ ...day, pinned: current.id })}>
-            오늘 할 일
-          </button>
-        )}
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => void run(() => api.block(current.id, "my_decision"))}
-        >
-          내가 정할 게 있음
-        </button>
+        <details className="more">
+          <summary>더</summary>
+          <div className="more-body">
+            {day.pinned !== current.id && (
+              <button
+                type="button"
+                className="ghost small"
+                onClick={() => day.save({ ...day, pinned: current.id })}
+              >
+                오늘 꼭 할 일로
+              </button>
+            )}
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => void run(() => api.block(current.id, "my_decision"))}
+            >
+              정할 게 있어 멈춤
+            </button>
+          </div>
+        </details>
       </div>
     </section>
   );
 
   const emptyNow = (
-    <section className={`card hero ${mode === "focus" ? "focus" : ""}`}>
+    <section className={`card hero empty ${mode === "focus" ? "focus" : ""}`}>
       <p className="label">지금 할 것</p>
       <h2 className="now muted">
         {mode === "focus" ? "오늘 할 일을 다 끝냈습니다" : "지금 할 것이 없습니다"}
@@ -664,80 +671,103 @@ export function App() {
                 </section>
               ) : (
                 <>
-                  <label className="group-toggle">
-                    <input
-                      type="checkbox"
-                      checked={grouped}
-                      onChange={(e) => {
-                        setGrouped(e.target.checked);
-                        save("naeil.grouped", e.target.checked);
-                      }}
-                    />
-                    프로젝트별로 묶기
-                  </label>
-                  <div className="grid">
-                    <section className="card" aria-labelledby="decide-title">
+                  {decideCards.length > 0 && (
+                    <section className="card ask-card" aria-labelledby="decide-title">
                       <p className="label" id="decide-title">
-                        내가 골라야 해요 <span className="count">{decideCards.length}</span>
+                        골라야 해요 <span className="count">{decideCards.length}</span>
                       </p>
-                      <CardList
-                        cards={decideCards}
-                        grouped={grouped}
-                        onOpen={openItem}
-                        onAction={onAction}
-                        openRef={open.ref}
-                        empty="기다리는 결정이 없습니다"
-                      />
+                      <ul className="asks">
+                        {decideCards.map((c) => {
+                          const d = decisions.find((x) => x.taskId === c.ref.id && !x.answeredAt);
+                          return (
+                            <li key={c.ref.id} className="ask">
+                              <button
+                                type="button"
+                                className="ask-q"
+                                onClick={(e) => openItem(c.ref, [c.ref], e.currentTarget)}
+                              >
+                                {c.tag && <TagChip tag={c.tag} />}
+                                {d?.question ?? c.title}
+                              </button>
+                              {d?.basis && <p className="ask-basis">{d.basis}</p>}
+                              <div className="opts">
+                                {d && d.options.length > 0 ? (
+                                  d.options.map((o) => (
+                                    <button
+                                      key={o}
+                                      type="button"
+                                      className={o === d.recommended ? "primary" : ""}
+                                      onClick={() => void run(() => api.answer(c.ref.id, o))}
+                                    >
+                                      {o}
+                                      {o === d.recommended && <span className="rec">추천</span>}
+                                    </button>
+                                  ))
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => c.quickAction && onAction(c.ref, c.quickAction)}
+                                  >
+                                    {c.quickAction?.label ?? "보기"}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </section>
-                    <section className="card" aria-labelledby="last-title">
-                      <p className="label" id="last-title">
-                        방금 한 일
-                      </p>
-                      <CardList
-                        cards={recentCards}
-                        grouped={grouped}
-                        onOpen={openItem}
-                        openRef={open.ref}
-                        empty="아직 기록이 없습니다"
-                      />
-                    </section>
-                    <section className="card" aria-labelledby="due-title">
-                      <p className="label" id="due-title">
-                        마감 가까운 것 <span className="count">{soonCards.length}</span>
-                      </p>
-                      <CardList
-                        cards={soonCards}
-                        grouped={grouped}
-                        onOpen={openItem}
-                        openRef={open.ref}
-                        empty="7일 안에 마감이 없습니다"
-                      />
-                    </section>
-                  </div>
+                  )}
 
-                  {(todayData?.laterCount ?? 0) > 0 && (
-                    <p className="later-note">
-                      다음 단계 할 일 {todayData?.laterCount}개는 마일스톤 화면에 있습니다
-                    </p>
+                  {soonCards.length > 0 && (
+                    <section className="soon" aria-labelledby="due-title">
+                      <p className="label" id="due-title">
+                        곧 마감
+                      </p>
+                      <CardList cards={soonCards} onOpen={openItem} openRef={open.ref} empty="" />
+                    </section>
                   )}
 
                   <AddTask projects={projects} onDone={reload} onError={setError} />
 
-                  <section className="card">
-                    <button
-                      type="button"
-                      className="ghost wide"
-                      onClick={() => setShowAll(!showAll)}
-                      aria-expanded={showAll}
-                    >
-                      할 일 전체 {tasks.filter((t) => t.status !== "done").length}개{" "}
-                      {showAll ? "접기" : "펼치기"}
-                    </button>
+                  <div className="quiet-zone">
+                    {recentCards.length > 0 && (
+                      <section aria-labelledby="last-title">
+                        <p className="label" id="last-title">
+                          방금 한 일
+                        </p>
+                        <CardList
+                          cards={recentCards.slice(0, 3)}
+                          onOpen={openItem}
+                          openRef={open.ref}
+                          empty=""
+                        />
+                      </section>
+                    )}
+                    <div className="quiet-links">
+                      <button
+                        type="button"
+                        className="ghost small"
+                        onClick={() => setShowAll(!showAll)}
+                        aria-expanded={showAll}
+                      >
+                        할 일 전체 {tasks.filter((t) => t.status !== "done").length}개
+                      </button>
+                      {(todayData?.laterCount ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          className="ghost small"
+                          onClick={() => setPage("milestones")}
+                        >
+                          나중 {todayData?.laterCount}개
+                        </button>
+                      )}
+                    </div>
                     {showAll && (
                       <div className="all-list">
                         <CardList
                           cards={allCards}
-                          grouped={grouped}
+                          grouped
                           onOpen={openItem}
                           onAction={onAction}
                           openRef={open.ref}
@@ -745,22 +775,7 @@ export function App() {
                         />
                       </div>
                     )}
-                  </section>
-                  <p className="legend" aria-hidden="true">
-                    <span>
-                      <StatusMark mark="todo" /> 할 일
-                    </span>
-                    <span>
-                      <StatusMark mark="doing" /> 하는 중
-                    </span>
-                    <span>
-                      <StatusMark mark="ask" /> 골라야 해요
-                    </span>
-                    <span>
-                      <StatusMark mark="done" /> 끝
-                    </span>
-                    <span className="muted">그림 = 분류</span>
-                  </p>
+                  </div>
                 </>
               )}
             </div>
@@ -838,18 +853,6 @@ function ProjectRail({
             </ul>
           </div>
         ))}
-      {groups.some((g) => g.id && g.items.length === 0) && (
-        <p className="rail-empty">
-          {groups
-            .filter((g) => g.id && g.items.length === 0)
-            .map((g) => (
-              <span key={g.id}>
-                <CategoryIcon category={g.id} size={14} />
-                {g.label}
-              </span>
-            ))}
-        </p>
-      )}
     </nav>
   );
 }
@@ -911,42 +914,50 @@ function AddTask({
   };
 
   return (
-    <section className="card">
-      <p className="label">할 일 넣기</p>
-      <form className="add" onSubmit={submit}>
+    // 처음엔 한 줄만. 쓰기 시작하면 프로젝트와 마감이 나온다 (정보 최소, 작가 2026-12-03)
+    <section className="add-card">
+      <form className={`add ${title ? "open" : ""}`} onSubmit={submit}>
         <input
           aria-label="할 일"
-          placeholder="무엇을 할까요"
+          placeholder="+ 할 일 넣기"
           value={title}
           maxLength={200}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <select aria-label="프로젝트" value={chosen} onChange={(e) => setProjectId(e.target.value)}>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              [{shortOf(p)}] {p.name}
-            </option>
-          ))}
-          <option value="__new">+ 새 프로젝트</option>
-        </select>
-        {(chosen === "__new" || projects.length === 0) && (
-          <input
-            aria-label="새 프로젝트 이름"
-            placeholder="새 프로젝트 이름"
-            value={newProject}
-            maxLength={100}
-            onChange={(e) => setNewProject(e.target.value)}
-          />
+        {title && (
+          <>
+            <select
+              aria-label="프로젝트"
+              value={chosen}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  [{shortOf(p)}] {p.name}
+                </option>
+              ))}
+              <option value="__new">+ 새 프로젝트</option>
+            </select>
+            {(chosen === "__new" || projects.length === 0) && (
+              <input
+                aria-label="새 프로젝트 이름"
+                placeholder="새 프로젝트 이름"
+                value={newProject}
+                maxLength={100}
+                onChange={(e) => setNewProject(e.target.value)}
+              />
+            )}
+            <input
+              aria-label="마감 날짜"
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+            />
+            <button type="submit" className="primary" disabled={busy || !title.trim()}>
+              넣기
+            </button>
+          </>
         )}
-        <input
-          aria-label="마감 날짜"
-          type="date"
-          value={due}
-          onChange={(e) => setDue(e.target.value)}
-        />
-        <button type="submit" className="primary" disabled={busy || !title.trim()}>
-          넣기
-        </button>
       </form>
     </section>
   );
